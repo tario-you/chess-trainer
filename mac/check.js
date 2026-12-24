@@ -50,8 +50,24 @@
     const [x, y] = turn(sq.charCodeAt(0) - 97, 8 - Number(sq[1]))
     return [r.left + ((x + 0.5) * r.width) / 8, r.top + ((y + 0.5) * r.height) / 8]
   }
+  /** the presses as the page got them, to tell one that never came from one the board ignored */
+  const trace = []
+  let released = 0
+  for (const kind of ['mousedown', 'mouseup'])
+    addEventListener(
+      kind,
+      (e) => {
+        trace.push(`${kind} ${Math.round(e.clientX)},${Math.round(e.clientY)}`)
+        if (kind === 'mouseup') released++
+      },
+      true,
+    )
   const press = async (sq) => {
+    const before = released
+    trace.push(sq)
     await send({ press: at(sq) })
+    // a hand lets go of one square before it presses the next: on a busy Mac the events can lag behind
+    await until(`the press on ${sq}`, () => released > before, 5000)
     await wait(30)
   }
   /** the pieces on the board as square to piece, read off the screen */
@@ -189,6 +205,7 @@
     await send({ exit: errors.length ? 2 : 0 })
   } catch (e) {
     await log('FAILED ' + e.message)
+    await log('presses: ' + trace.slice(-18).join(' '))
     await log('errors: ' + errors.join('; '))
     await log(text().replace(/\s+/g, ' ').slice(0, 500))
     if (board()) await log('board: ' + key(pieces(), black()))

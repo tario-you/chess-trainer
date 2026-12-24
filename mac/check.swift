@@ -55,7 +55,7 @@ extension App {
         window.setFrameOrigin(.zero)
         web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
         window.orderBack(nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 100) { print("timed out"); exit(3) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 170) { print("timed out"); exit(3) }
     }
 }
 #endif
