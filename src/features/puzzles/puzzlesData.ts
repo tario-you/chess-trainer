@@ -121,7 +121,8 @@ function seenPuzzles(): Promise<Set<string>> {
   if (!seenIds) {
     seenIds = db.puzzleAttempts
       .orderBy('puzzleId')
-      .uniqueKeys()
+      // not uniqueKeys: WebKit fails to open a unique cursor on an empty table on disk, so on the first launch
+      .keys()
       .then((keys) => new Set(keys as string[]))
     // rows written by sync pulls and backup restores, not only by recordAttempt
     db.puzzleAttempts.hook('creating', (_key, row) => void seenIds?.then((s) => s.add(row.puzzleId)))

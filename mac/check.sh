@@ -10,7 +10,7 @@ sed 's/com.tarioyou.openchess/com.tarioyou.openchess.check/; s/>OpenChess</>Chec
 swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/check.swift -o "$app/Contents/MacOS/Check"
 codesign --force --sign - "$app" 2>/dev/null
 out="$(cd "$out" && pwd)"
+# its own storage, on disk as the app's is: a first launch with nothing saved, then a second one
+rm -rf ~/Library/WebKit/com.tarioyou.openchess.check ~/Library/Caches/com.tarioyou.openchess.check
 "$app/Contents/MacOS/Check" mac/check.js "$out"
-echo "quit and opened again:"
-"$app/Contents/MacOS/Check" mac/check-restart.js "$out" keep
-"$app/Contents/MacOS/Check" mac/check-restart.js "$out" keep
+"$app/Contents/MacOS/Check" mac/check-restart.js "$out"

@@ -1,4 +1,4 @@
-// Run twice in a row: asks for one hint, which counts as a miss, and says how many tries the day started with.
+// The app opened again after check.js: the day's 24 tries are still there, and one more (a hint is a miss) makes 25.
 (async () => {
   if (window.__checking) return
   window.__checking = true
@@ -14,9 +14,9 @@
   const hint = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim() === 'Hint' && !b.disabled)
   const ready = await until(hint)
   const before = today()
+  const level = document.querySelector('h1').innerText
   hint()?.click()
   const counted = ready && (await until(() => today() === before + 1))
-  await new Promise((r) => setTimeout(r, 700))
-  await send({ log: `  the day started with ${before} done, now ${today()}` })
-  await send({ exit: counted ? 0 : 1 })
+  await send({ log: `opened again: ${level}, ${before} done today, one more makes ${today()}` })
+  await send({ exit: counted && before === 24 && /Level/.test(level) ? 0 : 1 })
 })()

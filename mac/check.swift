@@ -1,5 +1,5 @@
-// Built only by mac/check.sh: the same app and web view with nothing to see, no sound and a throwaway
-// profile, driven by a script that plays it. The script's report is printed and its pictures are saved.
+// Built only by mac/check.sh: the same app and web view with nothing to see, no sound and storage of
+// its own on disk (emptied by check.sh first, as on a first launch), driven by a script that plays it. The script's report is printed and its pictures are saved.
 #if CHECK
 import AppKit
 import WebKit
@@ -39,8 +39,6 @@ extension App {
     func prepareCheck(_ config: WKWebViewConfiguration) {
         setvbuf(stdout, nil, _IOLBF, 0)
         reports.app = self
-        // "keep" as the third word: the check's own lasting store, to see that progress survives a restart
-        if CommandLine.arguments.count < 4 { config.websiteDataStore = .nonPersistent() }
         config.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
         config.userContentController.addScriptMessageHandler(reports, contentWorld: .page, name: "check")
         let mute = "window.AudioContext = undefined; window.Audio = function () { return { play: async () => {}, pause() {} } };"
