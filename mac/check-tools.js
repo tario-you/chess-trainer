@@ -153,7 +153,15 @@ window.checkTools = (() => {
   /** the chess words marked on the screen, and the meaning shown when the mouse rests on one */
   const terms = () => [...document.querySelectorAll('main [data-term]')]
   const meaning = async (word) => {
-    const r = terms().find((x) => x.textContent === word && x.getClientRects().length)?.getBoundingClientRect()
+    const find = () => terms().find((x) => x.textContent === word && x.getClientRects().length)?.getBoundingClientRect()
+    // what loads above it moves it: where it stands once it has stood still
+    let r = find()
+    for (let still = 0; still < 3; still++) {
+      await wait(100)
+      const now = find()
+      if (now?.top !== r?.top) still = -1
+      r = now
+    }
     if (!r) throw new Error(`${word} has no dotted line`)
     const tip = () => document.querySelector('[data-testid=term]')
     await send({ hover: [r.left + r.width / 2, r.top + r.height / 2] })
