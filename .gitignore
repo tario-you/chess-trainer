@@ -20,3 +20,5 @@ todo.md
 mac/build/
 mac/kept
 mac/shots
+ios/build
+ios/*.xcodeproj

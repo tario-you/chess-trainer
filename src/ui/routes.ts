@@ -66,12 +66,12 @@ const page = (C: ComponentType) => () => createElement(C)
 /** Every screen of the app: App builds the routes, Layout the navigation and placeholders, useRouteChange the tab titles. */
 export const APP_ROUTES: AppRoute[] = [
   { path: '', element: page(Home), skeleton: 'hub', nav: { label: 'nav.home', icon: 'home', rail: 'top', mobile: 'bar' } },
-  { path: 'train', element: page(Train), title: 'train.title', skeleton: 'board', nav: { label: 'nav.train', icon: 'train', rail: 'top', mobile: 'more' } },
+  { path: 'train', element: page(Train), title: 'train.title', skeleton: 'board', nav: { label: 'nav.train', icon: 'train', rail: 'top', mobile: 'bar' } },
   { path: 'play', element: page(PlayHub), title: 'nav.play', skeleton: 'setup', nav: { label: 'nav.play', icon: 'play', rail: 'top', mobile: 'bar' } },
   { path: 'league', element: page(League), title: 'league.title', skeleton: 'hub', nav: { label: 'league.title', icon: 'league', rail: 'top', mobile: 'more' } },
   { path: 'variants', element: page(VariantsHub), title: 'variants.title', skeleton: 'hub', nav: { label: 'variants.title', icon: 'variants', rail: 'top', mobile: 'more' } },
   { path: 'puzzles', element: page(PuzzlesHub), title: 'nav.puzzles', skeleton: 'hub', nav: { label: 'nav.puzzles', icon: 'puzzles', rail: 'top', mobile: 'bar' } },
-  { path: 'lessons', element: page(Lessons), title: 'nav.learn', skeleton: 'hub', nav: { label: 'nav.learn', icon: 'learn', rail: 'top', mobile: 'bar' } },
+  { path: 'lessons', element: page(Lessons), title: 'nav.learn', skeleton: 'hub', nav: { label: 'nav.learn', icon: 'learn', rail: 'top', mobile: 'more' } },
   { path: 'openings', element: page(Openings), title: 'nav.openings', skeleton: 'board', nav: { label: 'nav.openings', icon: 'openings', rail: 'top', mobile: 'more' } },
   { path: 'analysis', element: page(Analysis), title: 'nav.analysis', skeleton: 'board', nav: { label: 'nav.analysis', icon: 'analysis', rail: 'top', mobile: 'more' } },
   { path: 'games', element: page(Games), title: 'nav.games', skeleton: 'hub', nav: { label: 'nav.games', icon: 'games', rail: 'top', mobile: 'more' } },

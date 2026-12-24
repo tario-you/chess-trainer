@@ -46,9 +46,9 @@ $([ -f "$app/Contents/Resources/Assets.car" ] && echo "<key>CFBundleIconName</ke
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-if kept app mac/main.swift mac/progress.swift mac/explain.swift mac/check.swift; then
-  swiftc -O -swift-version 5 mac/main.swift mac/progress.swift mac/explain.swift -o "$at/OpenChess" & one=$!
-  swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/progress.swift mac/explain.swift mac/check.swift -o "$at/Check"
+if kept app mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift mac/check.swift; then
+  swiftc -O -swift-version 5 mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift -o "$at/OpenChess" & one=$!
+  swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift mac/check.swift -o "$at/Check"
   wait $one; touch "$at/done"
 fi
 cp "$at/OpenChess" "$app/Contents/MacOS/OpenChess"; cp "$at/Check" mac/build/check-bin

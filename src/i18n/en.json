@@ -796,6 +796,7 @@
     "chartSummary": "From {{from}} to {{to}}: started at {{first}}, now {{last}}, lowest {{min}}, highest {{max}}.",
     "date": "Date",
     "github": {
+      "connect": "Connect GitHub",
       "title": "Progress on GitHub",
       "saved": "Last saved {{when}}",
       "saving": "Saving…",

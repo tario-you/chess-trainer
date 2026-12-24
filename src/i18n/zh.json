@@ -796,6 +796,7 @@
     "chartSummary": "从 {{from}} 到 {{to}}：起始 {{first}}，当前 {{last}}，最低 {{min}}，最高 {{max}}。",
     "date": "日期",
     "github": {
+      "connect": "连接 GitHub",
       "title": "GitHub 上的进度",
       "saved": "上次保存：{{when}}",
       "saving": "正在保存…",

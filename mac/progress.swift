@@ -1,5 +1,6 @@
-// Progress in a private GitHub repository of the user's own: the page asks (src/sync/github.ts), and the `gh`
-// command they are signed in with carries it. No token is read or kept, and the page reaches that one repository only.
+// Progress in a private GitHub repository of the user's own: the page asks (src/sync/github.ts). On the Mac the `gh`
+// command they are signed in with carries it, and no token is read or kept; on the phone a key they made for this
+// one repository does (ios/GitHubKey.swift). The page reaches that repository only.
 import Foundation
 import WebKit
 
@@ -9,8 +10,10 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
     private var repo: String?
     private let queue = DispatchQueue(label: "progress", attributes: .concurrent)
 
-    /// One gh call: the HTTP status (0 when gh is missing, signed out or offline) and the body.
-    private func gh(_ args: [String], input: String? = nil) -> (Int, String) {
+    #if os(macOS)
+    /// One call: the HTTP status (0 when gh is missing, signed out or offline) and the body.
+    private func send(_ method: String, _ path: String, raw: Bool = false, input: String? = nil) -> (Int, String) {
+        let args = [path, "-X", method] + (raw ? ["-H", "Accept: application/vnd.github.raw+json"] : []) + (input == nil ? [] : ["--input", "-"])
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         guard let path = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home + "/.local/bin/gh"].first(where: FileManager.default.isExecutableFile) else {
             return (0, "gh is not installed")
@@ -40,17 +43,44 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
         let code = said.range(of: #"HTTP \d{3}"#, options: .regularExpression).flatMap { Int(said[$0].suffix(3)) }
         return code.map { ($0, body) } ?? (0, said)
     }
+    #else
+    /// One call: the HTTP status (0 when offline, 401 without a key) and the body.
+    private func send(_ method: String, _ path: String, raw: Bool = false, input: String? = nil) -> (Int, String) {
+        guard let key = GitHubKey.read() else { return (401, "not connected") }
+        var r = URLRequest(url: URL(string: GitHubKey.api + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        r.httpMethod = method
+        r.httpBody = input.map { Data($0.utf8) }
+        r.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        r.setValue(raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", forHTTPHeaderField: "Accept")
+        var answer = (0, "offline")
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { data, response, _ in
+            if let h = response as? HTTPURLResponse { answer = (h.statusCode, String(decoding: data ?? Data(), as: UTF8.self)) }
+            done.signal()
+        }.resume()
+        done.wait()
+        return answer
+    }
+    #endif
+
+    private func field(_ name: String, _ json: String) -> String? {
+        (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])?[name] as? String
+    }
 
     /// The repository, made (private) the first time.
     private func open() -> (Int, String) {
         if repo == nil {
-            let (status, login) = gh(["user", "--jq", ".login"])
-            guard status == 200 else { return (status, login) }
-            let full = login.trimmingCharacters(in: .whitespacesAndNewlines) + "/" + name
-            let found = gh(["repos/" + full, "--jq", ".full_name"])
+            let me = send("GET", "user")
+            guard me.0 == 200, let login = field("login", me.1) else { return me.0 == 200 ? (0, "no login") : me }
+            let full = login + "/" + name
+            let found = send("GET", "repos/" + full)
             if found.0 == 404 {
-                let made = gh(["user/repos", "-X", "POST", "-f", "name=" + name, "-F", "private=true", "-F", "auto_init=true", "-f", "description=My chess training progress, kept up to date by Open Chess"])
+                #if os(macOS)
+                let made = send("POST", "user/repos", input: "{\"name\":\"\(name)\",\"private\":true,\"auto_init\":true,\"description\":\"My chess training progress, kept up to date by Open Chess\"}")
                 guard made.0 == 200 else { return made }
+                #else
+                return (403, "this key does not open " + name)
+                #endif
             } else if found.0 != 200 {
                 return found
             }
@@ -60,16 +90,18 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func answer(_ m: [String: Any]) -> (Int, String) {
+        #if os(iOS)
+        if m["connect"] != nil {
+            DispatchQueue.main.async { GitHubKey.ask() }
+            return (200, "")
+        }
+        #endif
         if m["open"] != nil { return open() }
         guard let repo, let method = m["method"] as? String, let path = m["path"] as? String,
               ["GET", "POST", "PATCH"].contains(method),
               path.range(of: #"^(contents/\w+\.json\?ref=[0-9a-f]+|git/(ref|refs)/heads/[\w-]+|git/refs|git/trees|git/commits(/[0-9a-f]+)?)$"#, options: .regularExpression) != nil
         else { return (0, "refused") }
-        var args = ["repos/\(repo)/\(path)", "-X", method]
-        if path.hasPrefix("contents/") { args += ["-H", "Accept: application/vnd.github.raw+json"] }
-        let body = m["body"] as? String
-        if body != nil { args += ["--input", "-"] }
-        return gh(args, input: body)
+        return send(method, "repos/\(repo)/\(path)", raw: path.hasPrefix("contents/"), input: m["body"] as? String)
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {

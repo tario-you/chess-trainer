@@ -29,7 +29,7 @@ import { goalProgress } from '../goals/progress'
 import { RatingChart } from './RatingChart'
 import { useSettings } from '../../settings'
 import { exportBackup, importBackup, signInWithEmail, signInWithGoogle, signOut, syncConfigured, syncNow, useSync } from '../../sync/sync'
-import { githubConfigured, syncGithubNow, useGithub } from '../../sync/github'
+import { connectGithub, githubConfigured, NOT_CONNECTED, syncGithubNow, useGithub } from '../../sync/github'
 import { saveTextFile } from '../../ui/files'
 import { fmtDecimal, localDay } from '../../i18n/format'
 import { PieceIcon } from '../../board/PieceIcon'
@@ -518,10 +518,19 @@ function SyncPanel({ lang }: { lang: string }) {
   )
 }
 
-/** Progress in the user's own GitHub repository (the Mac app): it saves itself, this says when it last did. */
+/** Progress in the user's own GitHub repository (the Mac and phone apps): it saves itself, this says when it last did. */
 function GithubPanel({ lang }: { lang: string }) {
   const { t } = useTranslation()
   const { repo, syncing, lastSync, error } = useGithub()
+  if (error === NOT_CONNECTED)
+    return (
+      <Panel className="p-4">
+        <SectionTitle className="mb-2">{t('profile.github.title')}</SectionTitle>
+        <button className="btn btn-primary w-full" onClick={connectGithub} data-testid="github">
+          <GithubLogo size={18} weight="bold" /> {t('profile.github.connect')}
+        </button>
+      </Panel>
+    )
   return (
     <Panel className="p-4">
       <SectionTitle className="mb-2">{t('profile.github.title')}</SectionTitle>

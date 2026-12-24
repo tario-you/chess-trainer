@@ -16,7 +16,7 @@ interface Reply {
   status: number
   body: string
 }
-type Request = { open: true } | { method: string; path: string; body?: string }
+type Request = { open: true } | { connect: true } | { method: string; path: string; body?: string }
 interface Bridge {
   postMessage(m: Request): Promise<Reply>
 }
@@ -162,6 +162,10 @@ export async function syncGithub(): Promise<void> {
 let running: Promise<void> | null = null
 let dirty = false
 
+/** The phone has no key for GitHub yet: its app asks for one (ios/GitHubKey.swift). */
+export const NOT_CONNECTED = 'not connected'
+export const connectGithub = () => void bridge()?.postMessage({ connect: true })
+
 /** Syncs now; while a sync is on its way, once more after it when something changed meanwhile. */
 export function syncGithubNow(): Promise<void> {
   if (!githubConfigured) return Promise.resolve()
@@ -209,16 +213,25 @@ export function startGithubSync(): () => void {
   Dexie.on('storagemutated', onChange)
   const online = () => plan(0)
   window.addEventListener('online', online)
+  // back at this device: what the other one played meanwhile comes in first
+  const back = () => document.visibilityState === 'visible' && Date.now() - (useGithub.getState().lastSync ?? 0) > 5_000 && plan(0)
+  window.addEventListener('focus', back)
+  document.addEventListener('visibilitychange', back)
   // the app asks for this before it quits
   const flush = async () => {
     if (running || dirty) await syncGithubNow()
   }
-  ;(window as { flushProgress?: () => Promise<void> }).flushProgress = flush
+  const app = window as { flushProgress?: () => Promise<void>; syncProgress?: () => void }
+  app.flushProgress = flush
+  app.syncProgress = online
   plan(1_500)
   return () => {
     clearTimeout(timer)
     Dexie.on('storagemutated').unsubscribe(onChange)
     window.removeEventListener('online', online)
-    delete (window as { flushProgress?: () => Promise<void> }).flushProgress
+    window.removeEventListener('focus', back)
+    document.removeEventListener('visibilitychange', back)
+    delete app.flushProgress
+    delete app.syncProgress
   }
 }

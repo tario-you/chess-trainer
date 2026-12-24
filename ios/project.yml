@@ -1,0 +1,50 @@
+# Open Chess on the phone. `bash ios/build.sh` builds the web app into it, signs it and puts it on the paired iPhone.
+name: OpenChess
+options:
+  bundleIdPrefix: com.tarioyou
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: BF9Z3WACSH
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  OpenChess:
+    type: application
+    platform: iOS
+    scheme: {}
+    sources:
+      - App.swift
+      - GitHubKey.swift
+      - ../mac/files.swift
+      - ../mac/progress.swift
+      - build/Assets.xcassets
+      - path: build/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tarioyou.openchess.phone
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Open Chess
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ProgressRepo: chess-progress
+        UILaunchScreen: { UIColorName: Ground }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    entitlements:
+      path: build/OpenChess.entitlements
+      properties:
+        # one key for each app that keeps progress on GitHub
+        keychain-access-groups: [$(AppIdentifierPrefix)com.tarioyou.progress]
