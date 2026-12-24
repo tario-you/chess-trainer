@@ -68,7 +68,8 @@
     await send({ press: at(sq) })
     // a hand lets go of one square before it presses the next: on a busy Mac the events can lag behind
     await until(`the press on ${sq}`, () => released > before, 5000)
-    await wait(30)
+    // and an eye sees what the press did only once it is drawn
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
   }
   /** the pieces on the board as square to piece, read off the screen */
   const pieces = () => {
