@@ -16,6 +16,8 @@
       await until('the fetch to be over', () => kept().head, 20000)
       await log(`back from GitHub: ${a.puzzleId}, ${a.solved ? 'solved' : 'missed'}`)
     }
+    // the first save of all, with nothing in it, is not the try's
+    await until('the first sync to be over', () => kept().head, 20000)
     const had = (await rows('puzzleAttempts')).length
     hint().click()
     await until('the try to be saved here', async () => (await rows('puzzleAttempts')).length === had + 1, 5000)
