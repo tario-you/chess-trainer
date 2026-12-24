@@ -7,11 +7,13 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-mac/build/shots}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 bin="mac/build/check-bin"
+# apps and storage of this run's own: another build or check may start while it plays
+tag="$(echo "$out" | cksum | cut -d" " -f1)"
 # no question of a check reaches the real one
 export CHECK_CLAUDE="$PWD/mac/check-claude.sh"
 [ -x "$bin" ] || { echo "build first: INSTALL=0 bash mac/build.sh"; exit 1; }
 ready() { # name: an app of its own, as on a first launch
-  local app="mac/build/Check-$1.app" id="com.tarioyou.openchess.check.$1"
+  local app="$out/Check-$1.app" id="com.tarioyou.openchess.check.$1$tag"
   rm -rf "$app"; mkdir -p "$app/Contents/MacOS"
   cp -Rc "mac/build/Open Chess.app/Contents/Resources" "$app/Contents/Resources"
   sed "s/com.tarioyou.openchess/$id/; s/>OpenChess</>Check</" "mac/build/Open Chess.app/Contents/Info.plist" > "$app/Contents/Info.plist"
@@ -19,8 +21,8 @@ ready() { # name: an app of its own, as on a first launch
   codesign --force --sign - "$app" 2>/dev/null
   empty "$1"
 }
-empty() { rm -rf ~/Library/WebKit/com.tarioyou.openchess.check."$1" ~/Library/Caches/com.tarioyou.openchess.check."$1"; }
-run() { "mac/build/Check-$1.app/Contents/MacOS/Check" "mac/$2.js" "$out"; }
+empty() { rm -rf ~/Library/WebKit/com.tarioyou.openchess.check."$1$tag" ~/Library/Caches/com.tarioyou.openchess.check."$1$tag"; }
+run() { "$out/Check-$1.app/Contents/MacOS/Check" "mac/$2.js" "$out"; }
 play() { ready play; run play check && run play check-restart; }
 keys() { ready keys; PART=puzzles run keys check-keys; }
 rest() { ready rest; CHECK_CLAUDE="$PWD/mac/check-claude-out.sh" PART=rest run rest check-keys; }
@@ -41,6 +43,6 @@ for i in "${!pids[@]}"; do
   sed "s/^/${names[$i]}: /" "$out/${names[$i]}.log"
   echo "${names[$i]}: exit $code"
   [ "$code" = 0 ] || bad=1
-  empty "${names[$i]}"
+  empty "${names[$i]}"; rm -rf "${out:?}/Check-${names[$i]}.app"
 done
 exit $bad
