@@ -797,6 +797,9 @@
     "chartSummary": "From {{from}} to {{to}}: started at {{first}}, now {{last}}, lowest {{min}}, highest {{max}}.",
     "date": "Date",
     "github": {
+      "arriving": "Getting your progress…",
+      "arrivingNoMac": "Your Mac isn't answering yet. Open Open Chess on it, on the same Wi-Fi, and your progress comes in by itself.",
+      "alone": "Start without it",
       "noMac": "Not saved yet. Open Open Chess on your Mac, on the same Wi-Fi, and it saves by itself.",
       "away": "This is for saving away from your Mac.",
       "connect": "Connect GitHub",

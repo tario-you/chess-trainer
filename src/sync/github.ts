@@ -16,7 +16,8 @@ interface Reply {
   status: number
   body: string
 }
-type Request = { open: true } | { connect: true } | { method: string; path: string; body?: string }
+/** Everything in one question: the newest commit and, unless this device has it already, the files in it. */
+type Request = { all: string; names: readonly string[] } | { connect: true } | { method: string; path: string; body?: string }
 interface Bridge {
   postMessage(m: Request): Promise<Reply>
 }
@@ -33,11 +34,19 @@ interface GithubState {
   syncing: boolean
   lastSync: number | null
   error: string | null
+  /** nothing of theirs has ever come in here: what this device shows would read as their progress, and is not */
+  arriving: boolean
   /** bumped when rows from GitHub changed what is saved here: a screen that keeps its own copy reads it again */
   pulled: number
 }
 
 const STATE_KEY = 'oc-github'
+/** they chose to start on this phone before it had their progress */
+const ALONE = 'oc-alone'
+export function startAlone() {
+  localStorage.setItem(ALONE, '1')
+  useGithub.setState({ arriving: false })
+}
 /** The commit this device last matched, and a fingerprint of each file in it. */
 interface Kept {
   head: string | null
@@ -55,7 +64,7 @@ function kept(): Kept {
   return { head: null, files: {}, at: null }
 }
 
-export const useGithub = create<GithubState>(() => ({ repo: null, key: true, syncing: false, lastSync: kept().at, error: null, pulled: 0 }))
+export const useGithub = create<GithubState>(() => ({ repo: null, key: true, syncing: false, lastSync: kept().at, error: null, arriving: githubConfigured && !kept().at && !localStorage.getItem(ALONE), pulled: 0 }))
 
 const table = (name: SyncTable) => db[name] as unknown as EntityTable<SyncRow, 'id'>
 const file = (name: SyncTable) => `${name}.json`
@@ -95,15 +104,19 @@ async function headline(): Promise<string> {
   return `${tries} puzzles${rating ? `, rated ${Math.round(rating)}` : ''}${navigator.maxTouchPoints ? ', from the phone' : ''}`
 }
 
-/** Merges what the repository holds at `head` into this device. */
-async function pull(head: string) {
-  const remote = await Promise.all(
-    SYNC_TABLES.map(async (name) => {
-      const r = await call('GET', `contents/${file(name)}?ref=${head}`, undefined, [404])
-      // a file that isn't ours, or was edited by hand into something else, changes nothing here
-      return [name, r.status === 404 ? [] : readBackupRows(name, json(r))] as const
-    }),
-  )
+interface All {
+  repo: string
+  branch: string
+  key?: boolean
+  head: string | null
+  /** the text of each file at `head`; none of them when this device named that commit */
+  files: Partial<Record<SyncTable, string>>
+}
+
+/** Merges the files of a commit into this device. */
+async function pull(files: All['files']) {
+  // a file that isn't ours, or was edited by hand into something else, changes nothing here
+  const remote = SYNC_TABLES.map((name) => [name, files[name] ? readBackupRows(name, JSON.parse(files[name])) : []] as const)
   let changed = 0
   await db.transaction('rw', SYNC_TABLES.map(table), async () => {
     for (const [name, rows] of remote) {
@@ -120,22 +133,19 @@ async function pull(head: string) {
 
 /** Brings this device and the repository together: first theirs into ours, then ours into a commit. */
 export async function syncGithub(): Promise<void> {
-  const opened = await bridge()!.postMessage({ open: true })
-  if (opened.status !== 200) {
-    if (opened.body === NOT_CONNECTED) useGithub.setState({ key: false })
-    throw new GithubError(opened.body || 'offline')
-  }
-  const { repo, branch, key = true } = json<{ repo: string; branch: string; key?: boolean }>(opened)
-  useGithub.setState({ repo, key })
-  const headOf = async () => {
-    const r = await call('GET', `git/ref/heads/${branch}`, undefined, [404, 409])
-    return r.status === 200 ? json<{ object: { sha: string } }>(r).object.sha : null
-  }
   // another device can commit between our reading and our writing: then theirs is merged first
   for (let tries = 0; tries < 4; tries++) {
-    const head = await headOf()
     const last = kept()
-    if (head && head !== last.head) await pull(head)
+    const r = await bridge()!.postMessage({ all: last.head ?? '', names: SYNC_TABLES })
+    if (r.status !== 200) {
+      if (r.body === NOT_CONNECTED) useGithub.setState({ key: false })
+      throw new GithubError(r.body || 'offline')
+    }
+    const { repo, branch, key = true, head, files: theirs } = json<All>(r)
+    useGithub.setState({ repo, key })
+    if (head && head !== last.head) await pull(theirs)
+    // on screen before anything of this device is sent
+    useGithub.setState({ arriving: false })
     const files = { ...(head && head === last.head ? last.files : {}) }
     const changed: { path: string; mode: string; type: string; content: string }[] = []
     for (const name of SYNC_TABLES) {
@@ -157,10 +167,10 @@ export async function syncGithub(): Promise<void> {
     // the same files as they stand there already
     if (parent === tree) return done(head)
     const sha = json<{ sha: string }>(await call('POST', 'git/commits', { message: await headline(), tree, parents: head ? [head] : [] })).sha
-    const r = head
+    const set = head
       ? await call('PATCH', `git/refs/heads/${branch}`, { sha, force: false }, [409, 422])
       : await call('POST', 'git/refs', { ref: `refs/heads/${branch}`, sha }, [409, 422])
-    if (r.status < 300) return done(sha)
+    if (set.status < 300) return done(sha)
   }
   throw new GithubError('busy')
 }
@@ -184,6 +194,8 @@ export function syncGithubNow(): Promise<void> {
     } catch (e) {
       dirty = true
       useGithub.setState({ error: e instanceof Error ? e.message : String(e) })
+      // a Mac without GitHub is a place to train like any other; a phone says what it waits for (ui/Arriving.tsx)
+      if (!navigator.maxTouchPoints) useGithub.setState({ arriving: false })
     } finally {
       running = null
       useGithub.setState({ syncing: false })
@@ -195,18 +207,23 @@ export function syncGithubNow(): Promise<void> {
 /** a pause this long after the last change, and never later than this after the first */
 const QUIET = 8_000
 const LONGEST = 45_000
-const RETRY = 60_000
+/** after a failure, and after more of them in a row: the first is mostly one bad moment of the Wi-Fi */
+const RETRY = [3_000, 10_000, 60_000]
 
 /** Keeps the repository up to date on its own: at the start, soon after every change, and as the app closes. */
 export function startGithubSync(): () => void {
   if (!githubConfigured) return () => {}
   let timer = 0
   let first = 0
+  let failed = 0
   const plan = (ms: number) => {
     clearTimeout(timer)
     timer = window.setTimeout(() => {
       first = 0
-      void syncGithubNow().then(() => useGithub.getState().error && plan(RETRY))
+      void syncGithubNow().then(() => {
+        failed = useGithub.getState().error ? failed + 1 : 0
+        if (failed) plan(RETRY[Math.min(failed, RETRY.length) - 1])
+      })
     }, ms)
   }
   const onChange = (parts: Record<string, unknown>) => {

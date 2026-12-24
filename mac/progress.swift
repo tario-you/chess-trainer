@@ -63,10 +63,10 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
         return answer
     }
 
-    /// The Mac's answer when it is near and has one. A sync keeps to the way its `open` found.
+    /// The Mac's answer when it is near and has one. A sync keeps to the way its first question found.
     private var near = false
     private func mac(_ m: [String: Any]) -> (Int, String)? {
-        guard m["open"] != nil || near else { return nil }
+        guard m["all"] != nil || near else { return nil }
         var said: (Int, String)?
         let done = DispatchSemaphore(value: 0)
         let asked = Mac("progress", m, limit: 60) { a in
@@ -103,7 +103,31 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
             }
             repo = full
         }
-        return (200, "{\"repo\":\"\(repo!)\",\"branch\":\"\(branch)\"}")
+        return (200, "")
+    }
+
+    /// The newest commit and the files in it, asked for at the same time; no files when it is the one the page knows.
+    private func all(_ known: String, _ names: [String]) -> (Int, String) {
+        if case let opened = open(), opened.0 != 200 { return opened }
+        var out: [String: Any] = ["repo": repo!, "branch": branch, "head": NSNull(), "files": [String: String]()]
+        let ref = send("GET", "repos/\(repo!)/git/ref/heads/\(branch)")
+        // a repository, or a branch of a check, without a commit yet
+        guard ref.0 == 200 || ref.0 == 404 || ref.0 == 409 else { return ref }
+        if ref.0 == 200 {
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(ref.1.utf8)) as? [String: Any])?["object"] as? [String: Any], let head = o["sha"] as? String else { return (0, "no commit") }
+            out["head"] = head
+            let wanted = head == known ? [] : names.filter { $0.range(of: #"^\w+$"#, options: .regularExpression) != nil }
+            var got = [(Int, String)](repeating: (0, ""), count: wanted.count)
+            let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: wanted.count) { i in
+                let r = send("GET", "repos/\(repo!)/contents/\(wanted[i]).json?ref=\(head)", raw: true)
+                lock.withLock { got[i] = r }
+            }
+            if let bad = got.first(where: { $0.0 != 200 && $0.0 != 404 }) { return bad }
+            out["files"] = Dictionary(uniqueKeysWithValues: zip(wanted, got).filter { $1.0 == 200 }.map { ($0, $1.1) })
+        }
+        guard let d = try? JSONSerialization.data(withJSONObject: out) else { return (0, "unreadable") }
+        return (200, String(decoding: d, as: UTF8.self))
     }
 
     private func answer(_ m: [String: Any]) -> (Int, String) {
@@ -114,15 +138,16 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
         }
         if let said = mac(m) {
             // the page offers the key while there is none, for the days away from the Mac
-            return m["open"] != nil && said.0 == 200 && GitHubKey.read() == nil ? (200, said.1.replacingOccurrences(of: "}", with: ",\"key\":false}")) : said
+            guard m["all"] != nil, said.0 == 200, GitHubKey.read() == nil, said.1.hasPrefix("{") else { return said }
+            return (200, "{\"key\":false," + said.1.dropFirst())
         }
         #endif
-        if m["open"] != nil { return open() }
+        if let known = m["all"] as? String { return all(known, m["names"] as? [String] ?? []) }
         // asked on behalf of a phone, or of a page whose Mac went away in the middle: nobody opened it here yet
         if repo == nil, case let opened = open(), opened.0 != 200 { return opened }
         guard let repo, let method = m["method"] as? String, let path = m["path"] as? String,
               ["GET", "POST", "PATCH"].contains(method),
-              path.range(of: #"^(contents/\w+\.json\?ref=[0-9a-f]+|git/(ref|refs)/heads/[\w-]+|git/refs|git/trees|git/commits(/[0-9a-f]+)?)$"#, options: .regularExpression) != nil
+              path.range(of: #"^(git/refs/heads/[\w-]+|git/refs|git/trees|git/commits(/[0-9a-f]+)?)$"#, options: .regularExpression) != nil
         else { return (0, "refused") }
         return send(method, "repos/\(repo)/\(path)", raw: path.hasPrefix("contents/"), input: m["body"] as? String)
     }

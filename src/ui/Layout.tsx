@@ -1,3 +1,5 @@
+import { Arriving } from './Arriving'
+import { useGithub } from '../sync/github'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DotsThreeOutline, SidebarSimple } from '@phosphor-icons/react'
@@ -63,6 +65,7 @@ export function Layout() {
   const location = useLocation()
   const current = navItemFor(location.pathname)
   const main = useRef<HTMLElement>(null)
+  const arriving = useGithub((s) => s.arriving)
   useRouteChange(main)
   useInstantThemeSwitch()
   useZen()
@@ -129,7 +132,7 @@ export function Layout() {
       <main ref={main} id="main" tabIndex={-1} className="app-main min-w-0 flex-1 overflow-y-auto">
         <ErrorBoundary resetKey={location.pathname}>
           <Suspense fallback={<Fallback kind={skeletonFor(location.pathname)} />}>
-            <Outlet />
+            {arriving ? <Arriving /> : <Outlet />}
           </Suspense>
         </ErrorBoundary>
       </main>

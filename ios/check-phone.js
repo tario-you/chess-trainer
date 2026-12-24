@@ -38,6 +38,20 @@
     say('profile: ' + panel().parentElement.innerText.replace(/\s+/g, ' '))
   }
   try {
+    if (window.__part === 'near') {
+      // until their progress is in, no screen may show numbers that are not theirs
+      const t = performance.now()
+      const page = () => document.querySelector('main h1')
+      const waits = () => document.querySelector('[data-testid=arriving]')
+      await until('the app', () => waits() || page())
+      if (!waits()) throw new Error('a page is shown before their progress is in')
+      await until('the first page', page, 40000)
+      if (!(await tries())) throw new Error('the first page is shown without their progress')
+      say(`their progress on screen after ${Math.round(performance.now() - t)} ms`)
+    } else if (!head()) {
+      // no Mac and nothing from it ever: it says so, and they may start all the same
+      ;(await until('the way in', () => button('Start without it'), 40000)).click()
+    }
     await until('the page', () => button('Show solution') || button('Next puzzle'))
     const at = head()
     if (window.__part === 'near') {

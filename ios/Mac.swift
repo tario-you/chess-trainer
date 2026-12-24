@@ -35,7 +35,7 @@ final class Mac {
             }
         }
         connection.start(queue: Self.queue)
-        Self.queue.asyncAfter(deadline: .now() + 4) { [self] in if !there { end(.away) } }
+        Self.queue.asyncAfter(deadline: .now() + 8) { [self] in if !there { end(.away) } }
         Self.queue.asyncAfter(deadline: .now() + limit) { [weak self] in self?.end(.lost) }
     }
 
