@@ -81,7 +81,7 @@ window.checkTools = (() => {
   /** the pieces on the board as square to piece, read off the screen */
   const pieces = () => {
     const out = {}
-    for (const p of board().querySelectorAll('piece:not(.ghost):not(.fading)')) out[squareOf(p)] = p.classList[1][0].replace('k', 'x') + p.classList[0][0] + p.classList[1]
+    for (const p of (board() ?? document.createElement("i")).querySelectorAll('piece:not(.ghost):not(.fading)')) out[squareOf(p)] = p.classList[1][0].replace('k', 'x') + p.classList[0][0] + p.classList[1]
     return out
   }
   const ofFen = (fen) => {
@@ -112,7 +112,7 @@ window.checkTools = (() => {
   }
   const key = (at, blackToMove) => (blackToMove ? 'b ' : 'w ') + Object.keys(at).sort().map((k) => k + at[k][0] + at[k][1]).join('')
   /** the marks on the board: chessground hides the squares it no longer needs rather than remove them */
-  const marked = (cls) => [...board().querySelectorAll('square.' + cls)].filter((el) => el.style.display !== 'none')
+  const marked = (cls) => [...(board() ?? document.createElement("i")).querySelectorAll('square.' + cls)].filter((el) => el.style.display !== 'none')
   /** the panel that says how a puzzle stands */
   const coach = () => document.querySelector('[data-testid=coach]')
   const status = () => coach()?.dataset.status
