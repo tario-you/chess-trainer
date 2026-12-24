@@ -27,7 +27,7 @@
     say(`saved ${Math.round((Date.now() - t) / 1000)} s after: ${head().slice(0, 7)}, ${await tries()} tries here`)
   }
   const solve = async () => {
-    ;(await until('a puzzle to play', () => button('Show solution') || (button('Next')?.click(), null))).click()
+    ;(await until('a puzzle to play', () => button('Show solution') || (button('Next puzzle')?.click(), null))).click()
     ;(await until('Explain', () => button('Explain'))).click()
     say('explained: ' + (await until('the explanation', explained)))
   }
@@ -38,7 +38,7 @@
     say('profile: ' + panel().parentElement.innerText.replace(/\s+/g, ' '))
   }
   try {
-    await until('the page', () => button('Show solution') || button('Next'))
+    await until('the page', () => button('Show solution') || button('Next puzzle'))
     const at = head()
     if (window.__part === 'near') {
       await until('the tries from GitHub', head, 40000)
