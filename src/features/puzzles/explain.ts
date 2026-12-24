@@ -9,9 +9,10 @@ import { inTurn, quietly } from './why'
 
 /**
  * "Explain": the puzzle just played in plain words, from the Claude Code of the Mac the app runs on
- * (mac/explain.swift). It is told what Stockfish found, so it explains lines and does not have to find any.
+ * (mac/explain.swift); a phone asks the Mac app near it (ios/Mac.swift). It is told what Stockfish found, so it explains lines and does not have to find any.
  */
-type Reply = { text: string } | { why: 'missing' | 'signedOut' | 'failed'; said?: string }
+type Problem = 'missing' | 'signedOut' | 'failed' | 'away'
+type Reply = { text: string } | { why: Problem; said?: string }
 interface Bridge {
   postMessage(m: { id: string; ask: string; system: string } | { stop: string }): Promise<Reply>
 }
@@ -87,7 +88,7 @@ export interface Explainer {
   open: boolean
   busy: boolean
   text: string
-  problem: 'missing' | 'signedOut' | 'failed' | null
+  problem: Problem | null
   toggle: () => void
 }
 

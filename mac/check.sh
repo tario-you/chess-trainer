@@ -36,6 +36,8 @@ github() {
   gh api -X DELETE "$at" >/dev/null 2>&1
   return $code
 }
+# the Mac beside the phone of ios/check.sh, which names the key and the branch and ends it
+phone() { ready phone; run phone check-phone; }
 bad=0; pids=(); names=(${ONLY:-play keys rest github})
 for n in "${names[@]}"; do "$n" > "$out/$n.log" 2>&1 & pids+=($!); done
 for i in "${!pids[@]}"; do

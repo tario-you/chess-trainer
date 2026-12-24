@@ -9,6 +9,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var web: WKWebView!
     let progress = Progress()
     let explain = Explain()
+    var phone: Phone?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let config = WKWebViewConfiguration()
@@ -42,6 +43,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.makeKeyAndOrderFront(nil)
         #endif
         web.load(URLRequest(url: URL(string: "\(scheme)://app/index.html#/train")!))
+        // what was played on the phone shows here at once
+        phone = Phone(progress: progress, explain: explain) { [web] in web?.evaluateJavaScript("window.syncProgress?.()") }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }

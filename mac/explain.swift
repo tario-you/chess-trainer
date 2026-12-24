@@ -30,11 +30,21 @@ final class Explain: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == scheme, let body = m.body as? [String: Any] else { return replyHandler(nil, "refused") }
         if let id = body["stop"] as? String {
-            running.removeValue(forKey: id)?.terminate()
+            stop(id)
             return replyHandler(nil, nil)
         }
-        guard let id = body["id"] as? String, let ask = body["ask"] as? String, let system = body["system"] as? String else { return replyHandler(nil, "refused") }
-        guard let path = Self.launcher() else { return replyHandler(["why": "missing"], nil) }
+        let web = m.webView
+        run(body) { text in
+            web?.callAsyncJavaScript("window.explainPart?.(id, text)", arguments: ["id": body["id"] as? String ?? "", "text": text], in: nil, in: .page)
+        } done: { replyHandler($0, nil) }
+    }
+
+    func stop(_ id: String) { running.removeValue(forKey: id)?.terminate() }
+
+    /// One question, from this Mac's page or the phone's: the answer so far at each new part, then the whole. On the main thread.
+    func run(_ body: [String: Any], part: @escaping (String) -> Void, done: @escaping ([String: Any]) -> Void) {
+        guard let id = body["id"] as? String, let ask = body["ask"] as? String, let system = body["system"] as? String else { return done(["why": "failed"]) }
+        guard let path = Self.launcher() else { return done(["why": "missing"]) }
 
         let p = Process(), out = Pipe(), err = Pipe(), feed = Pipe()
         p.executableURL = URL(fileURLWithPath: path)
@@ -47,9 +57,8 @@ final class Explain: NSObject, WKScriptMessageHandlerWithReply {
         p.standardOutput = out
         p.standardError = err
         p.standardInput = feed
-        do { try p.run() } catch { return replyHandler(["why": "missing"], nil) }
+        do { try p.run() } catch { return done(["why": "missing"]) }
         running[id] = p
-        let web = m.webView
         DispatchQueue.global().async {
             try? feed.fileHandleForWriting.write(contentsOf: Data(ask.utf8))
             try? feed.fileHandleForWriting.close()
@@ -67,10 +76,10 @@ final class Explain: NSObject, WKScriptMessageHandlerWithReply {
                     let line = rest[rest.startIndex..<end]
                     rest = Data(rest[(end + 1)...])
                     guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-                    if let e = o["event"] as? [String: Any], let delta = e["delta"] as? [String: Any], let part = delta["text"] as? String {
-                        text += part
+                    if let e = o["event"] as? [String: Any], let delta = e["delta"] as? [String: Any], let more = delta["text"] as? String {
+                        text += more
                         let now = text
-                        DispatchQueue.main.async { web?.callAsyncJavaScript("window.explainPart?.(id, text)", arguments: ["id": id, "text": now], in: nil, in: .page) }
+                        DispatchQueue.main.async { part(now) }
                     } else if o["type"] as? String == "result" {
                         good = o["is_error"] as? Bool == false
                         said = o["result"] as? String ?? ""
@@ -84,7 +93,7 @@ final class Explain: NSObject, WKScriptMessageHandlerWithReply {
             let out = words.range(of: "authenticat|log ?in|sign(ed)? ?(in|out)|oauth", options: [.regularExpression, .caseInsensitive]) != nil
             DispatchQueue.main.async {
                 self.running[id] = nil
-                replyHandler(good && !said.isEmpty ? ["text": said] : ["why": out ? "signedOut" : "failed", "said": String(words.prefix(300))], nil)
+                done(good && !said.isEmpty ? ["text": said] : ["why": out ? "signedOut" : "failed", "said": String(words.prefix(300))])
             }
         }
     }

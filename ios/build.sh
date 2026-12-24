@@ -1,6 +1,6 @@
 #!/bin/bash
 # Open Chess on the phone: bash ios/build.sh [sim]. Builds the web app, signs it and installs it on the paired iPhone;
-# `sim` only builds it for the simulator.
+# `sim` only builds it for the simulator, with the way to a Mac in the file $LINK, if any.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.nvm/versions/node/v24.19.0/bin:/opt/homebrew/bin:$PATH"
@@ -11,6 +11,12 @@ sips -z 1024 1024 public/icon-maskable-512.png --out "$b/Assets.xcassets/AppIcon
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$b/Assets.xcassets/AppIcon.appiconset/Contents.json"
 echo '{"colors":[{"idiom":"universal","color":{"color-space":"srgb","components":{"red":"0.188","green":"0.180","blue":"0.169","alpha":"1"}}}],"info":{"author":"xcode","version":1}}' > "$b/Assets.xcassets/Ground.colorset/Contents.json"
 echo '{"info":{"author":"xcode","version":1}}' > "$b/Assets.xcassets/Contents.json"
+# how the phone finds this Mac, and the key only the two of them hold (mac/link.swift): made here once, never in git
+if [ "${1:-}" = sim ]; then
+  if [ -n "${LINK:-}" ]; then cp "$LINK" "$b/link.json"; else echo '{}' > "$b/link.json"; fi
+else
+  (umask 077; python3 -I ios/link.py "$HOME/Library/Application Support/Open Chess/link.json" "$(scutil --get LocalHostName).local" 47822 "$b/link.json")
+fi
 (cd ios && xcodegen generate --quiet)
 n="$(git rev-list --count HEAD)"
 if [ "${1:-}" = sim ]; then

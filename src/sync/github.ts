@@ -28,6 +28,8 @@ export const githubConfigured = !!bridge()
 interface GithubState {
   /** "owner/name" once it is known */
   repo: string | null
+  /** false on a phone without a key of its own: it saves through the Mac app near it (ios/Mac.swift) */
+  key: boolean
   syncing: boolean
   lastSync: number | null
   error: string | null
@@ -53,7 +55,7 @@ function kept(): Kept {
   return { head: null, files: {}, at: null }
 }
 
-export const useGithub = create<GithubState>(() => ({ repo: null, syncing: false, lastSync: kept().at, error: null, pulled: 0 }))
+export const useGithub = create<GithubState>(() => ({ repo: null, key: true, syncing: false, lastSync: kept().at, error: null, pulled: 0 }))
 
 const table = (name: SyncTable) => db[name] as unknown as EntityTable<SyncRow, 'id'>
 const file = (name: SyncTable) => `${name}.json`
@@ -89,7 +91,8 @@ const json = <T>(r: Reply) => JSON.parse(r.body) as T
 async function headline(): Promise<string> {
   const rating = ((await db.kv.get('puzzleRating'))?.value as Glicko | undefined)?.rating
   const tries = await db.puzzleAttempts.filter((a) => !a.deleted).count()
-  return `${tries} puzzles${rating ? `, rated ${Math.round(rating)}` : ''}`
+  // of the two apps that save here only the phone's has a touch screen
+  return `${tries} puzzles${rating ? `, rated ${Math.round(rating)}` : ''}${navigator.maxTouchPoints ? ', from the phone' : ''}`
 }
 
 /** Merges what the repository holds at `head` into this device. */
@@ -118,9 +121,12 @@ async function pull(head: string) {
 /** Brings this device and the repository together: first theirs into ours, then ours into a commit. */
 export async function syncGithub(): Promise<void> {
   const opened = await bridge()!.postMessage({ open: true })
-  if (opened.status !== 200) throw new GithubError(opened.body || 'offline')
-  const { repo, branch } = json<{ repo: string; branch: string }>(opened)
-  useGithub.setState({ repo })
+  if (opened.status !== 200) {
+    if (opened.body === NOT_CONNECTED) useGithub.setState({ key: false })
+    throw new GithubError(opened.body || 'offline')
+  }
+  const { repo, branch, key = true } = json<{ repo: string; branch: string; key?: boolean }>(opened)
+  useGithub.setState({ repo, key })
   const headOf = async () => {
     const r = await call('GET', `git/ref/heads/${branch}`, undefined, [404, 409])
     return r.status === 200 ? json<{ object: { sha: string } }>(r).object.sha : null
@@ -162,7 +168,7 @@ export async function syncGithub(): Promise<void> {
 let running: Promise<void> | null = null
 let dirty = false
 
-/** The phone has no key for GitHub yet: its app asks for one (ios/GitHubKey.swift). */
+/** The phone has no Mac near it and no key for GitHub; its app takes one (ios/GitHubKey.swift). */
 export const NOT_CONNECTED = 'not connected'
 export const connectGithub = () => void bridge()?.postMessage({ connect: true })
 
