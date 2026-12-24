@@ -606,27 +606,22 @@ cg-board square.right {
 .cg-wrap coords coord {
   opacity: 1;
 }
-.cg-wrap coords.ranks coord:nth-child(odd),
-.cg-wrap coords.files coord:nth-child(even) {
+/* light on the dark squares and dark on the light ones: a1 is dark, so are h8 and every second square between */
+.cg-wrap coords coord:nth-child(odd),
+.cg-wrap.orientation-black coords coord:nth-child(even) {
   color: var(--sq-light);
 }
-.cg-wrap coords.ranks coord:nth-child(even),
-.cg-wrap coords.files coord:nth-child(odd) {
+.cg-wrap coords coord:nth-child(even),
+.cg-wrap.orientation-black coords coord:nth-child(odd) {
   color: var(--sq-dark);
-}
-.cg-wrap.orientation-black coords.ranks coord:nth-child(odd),
-.cg-wrap.orientation-black coords.files coord:nth-child(even) {
-  color: var(--sq-dark);
-}
-.cg-wrap.orientation-black coords.ranks coord:nth-child(even),
-.cg-wrap.orientation-black coords.files coord:nth-child(odd) {
-  color: var(--sq-light);
 }
 .cg-wrap coords.ranks {
   height: 100%;
 }
 .cg-wrap coords.ranks coord {
   text-shadow: none;
+  /* at the top of its square, as the file letters are at the bottom of theirs */
+  transform: none;
 }
 
 /* Board screens. --bs is the board's edge; the side column matches the board

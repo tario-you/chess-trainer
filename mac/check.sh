@@ -12,5 +12,7 @@ codesign --force --sign - "$app" 2>/dev/null
 out="$(cd "$out" && pwd)"
 # its own storage, on disk as the app's is: a first launch with nothing saved, then a second one
 rm -rf ~/Library/WebKit/com.tarioyou.openchess.check ~/Library/Caches/com.tarioyou.openchess.check
-"$app/Contents/MacOS/Check" mac/check.js "$out"
-"$app/Contents/MacOS/Check" mac/check-restart.js "$out"
+play() { "$app/Contents/MacOS/Check" "mac/$1.js" "$out"; }
+# "keys": only the arrow keys, on every board
+if [ "${ONLY:-}" != keys ]; then play check; play check-restart; rm -rf ~/Library/WebKit/com.tarioyou.openchess.check; fi
+[ "${ONLY:-}" = play ] || play check-keys

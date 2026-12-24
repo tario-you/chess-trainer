@@ -55,20 +55,18 @@ export function lineMoves(line: string, color: 'w' | 'b'): Map<string, { san: st
   return out
 }
 
-/** The move before a card's position in its line, marked while the card waits for an answer. */
-export function previousMove(card: Pick<RepertoireRow, 'line' | 'epd'>): [string, string] | null {
+/** The moves (SAN, from the start) that lead to a card's position in its line; none when the line doesn't pass it. */
+export function leadTo(card: Pick<RepertoireRow, 'line' | 'epd'>): string[] {
   const c = new Chess()
-  let prev: [string, string] | null = null
-  for (const san of card.line.split(' ')) {
+  for (const san of card.line.split(' ').filter(Boolean)) {
     if (epd(c.fen()) === card.epd) break
     try {
-      const m = c.move(san)
-      prev = [m.from, m.to]
+      c.move(san)
     } catch {
       break
     }
   }
-  return prev
+  return epd(c.fen()) === card.epd ? c.history() : []
 }
 
 /**

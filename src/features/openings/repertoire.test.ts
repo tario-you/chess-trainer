@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { cardId, dedupeCards, lineMoves, nextInSession, planLineRemoval, previousMove, sm2 } from './repertoire'
+import { cardId, dedupeCards, lineMoves, nextInSession, leadTo, planLineRemoval, sm2 } from './repertoire'
 import { epd } from '../../chess/util'
 import type { RepertoireRow } from '../../db/db'
 
@@ -97,15 +97,16 @@ describe('nextInSession', () => {
   })
 })
 
-describe('previousMove', () => {
+describe('leadTo', () => {
   const at = (sans: string[]) => {
     const c = new Chess()
     for (const s of sans) c.move(s)
     return epd(c.fen())
   }
 
-  it('is the move that reached the card, or none at the start', () => {
-    expect(previousMove({ line: 'e4 e5 Nf3', epd: at(['e4', 'e5']) })).toEqual(['e7', 'e5'])
-    expect(previousMove({ line: 'e4 e5 Nf3', epd: at([]) })).toBeNull()
+  it('is the moves that reach the card: none at the start, or when its line does not pass it', () => {
+    expect(leadTo({ line: 'e4 e5 Nf3', epd: at(['e4', 'e5']) })).toEqual(['e4', 'e5'])
+    expect(leadTo({ line: 'e4 e5 Nf3', epd: at([]) })).toEqual([])
+    expect(leadTo({ line: 'e4 e5 Nf3', epd: at(['d4']) })).toEqual([])
   })
 })

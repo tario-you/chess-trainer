@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 /* Overlays (sheets, menus) stack so Escape and the Android back button close the top one first. */
-const overlays: { current: () => void }[] = []
+const overlays: { current: () => void; yields: boolean }[] = []
 
 export const overlayOpen = () => overlays.length > 0
 
@@ -13,9 +13,19 @@ export function closeTopOverlay(): boolean {
   return true
 }
 
-/** Registers an open overlay so Escape / back close it. */
-export function useDismiss(open: boolean, onClose: () => void) {
-  const ref = useRef({ current: onClose })
+/**
+ * Whether an overlay keeps the arrow keys from the board behind it. One that yields them (the end-of-game
+ * dialog) closes instead, so the same press already steps through the game.
+ */
+export function keepsKeys(): boolean {
+  if (overlays[overlays.length - 1]?.yields) closeTopOverlay()
+  else return overlayOpen()
+  return overlays.length > 1
+}
+
+/** Registers an open overlay so Escape / back close it; with `yields` the arrow keys of a board do too. */
+export function useDismiss(open: boolean, onClose: () => void, yields = false) {
+  const ref = useRef({ current: onClose, yields })
   ref.current.current = onClose
   useEffect(() => {
     if (!open) return

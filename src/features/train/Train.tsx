@@ -104,18 +104,6 @@ export default function Train() {
   const pz = usePuzzle(puzzle, { onMiss: () => record(false), onDone: (solved) => solved && record(true) })
   const done = pz.status === 'solved' || pz.status === 'failed'
 
-  // Enter or Space goes on, unless it is pressing a button or a link
-  useEffect(() => {
-    if (!done) return
-    const go = (e: KeyboardEvent) => {
-      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || (e.target as HTMLElement).closest('button, a, input, select')) return
-      e.preventDefault()
-      void next()
-    }
-    window.addEventListener('keydown', go)
-    return () => window.removeEventListener('keydown', go)
-  }, [done, next])
-
   if (empty)
     return (
       <div className="mx-auto max-w-md p-6">

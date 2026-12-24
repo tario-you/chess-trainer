@@ -3,15 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { ArrowRight, Brain } from '@phosphor-icons/react'
-import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
 import { EmptyState, Panel } from '../../ui/kit'
-import { answerQuality, cardCount, dueCards, grade, nextInSession, previousMove } from './repertoire'
+import { answerQuality, cardCount, dueCards, grade, leadTo, nextInSession } from './repertoire'
 import type { RepertoireRow } from '../../db/db'
 import { START_FEN } from '../../chess/util'
 import { uciArrow } from '../../board/shapes'
 import { usePuzzle, type PuzzleLine } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
+import { TrainerBoard, TrainerNav } from '../puzzles/PuzzleBoard'
 
 export default function OpeningTrainer() {
   const { color = 'w' } = useParams()
@@ -57,7 +57,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
 
   // a card is a one-move line; a miss leaves it open until the shown move is played
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` restarts a card asked again
-  const line: PuzzleLine | null = useMemo(() => (card ? { fen: card.fen, moves: [card.uci], before: previousMove(card) } : null), [card, shown])
+  const line: PuzzleLine | null = useMemo(() => (card ? { fen: card.fen, moves: [card.uci], lead: leadTo(card) } : null), [card, shown])
   const pz = usePuzzle(line, {
     setupMove: false,
     // only the repertoire move is right, even when another one mates
@@ -75,6 +75,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   })
   /** 'wrong': the right move is shown and has to be played; 'fixed': it was, Next is open. */
   const result = !card ? null : pz.status === 'solved' ? 'right' : pz.status === 'failed' ? 'fixed' : pz.failed ? 'wrong' : null
+  const done = result === 'right' || result === 'fixed'
   /** a wrong move on show, before the position snaps back */
   const flashing = pz.status === 'wrong'
 
@@ -101,12 +102,14 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   return (
     <BoardLayout
       board={
-        <Board
+        <TrainerBoard
+          at={pz}
+          running={!!card && !done}
           fen={shown ? pz.fen : START_FEN}
           orientation={side}
           lastMove={shown ? pz.lastMove : null}
           highlights={pz.highlights}
-          shapes={shapes}
+          shapes={pz.atLive ? shapes : undefined}
           movable={canMove ? side : 'none'}
           onMove={pz.onMove}
         />
@@ -148,9 +151,11 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
                 />
               )}
             </div>
-            {card && <p className="mt-3 truncate text-sm text-fg-3">{card.line}</p>}
+            {/* the rest of the line names the answer, so it waits for one */}
+            {card && line && <p className="mt-3 truncate text-sm text-fg-3">{result ? card.line : line.lead?.join(' ')}</p>}
           </div>
-          {(result === 'right' || result === 'fixed') && (
+          {card && <TrainerNav at={pz} />}
+          {done && (
             <div className="border-t border-line p-3">
               <button className="btn btn-primary btn-lg w-full" onClick={() => void next()}>
                 {t('common.next')} <ArrowRight size={20} weight="bold" />

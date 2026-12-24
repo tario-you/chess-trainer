@@ -37,6 +37,7 @@ export function Sheet({
   label,
   children,
   returnFocus,
+  yieldsKeys,
 }: {
   open: boolean
   onClose: () => void
@@ -46,6 +47,8 @@ export function Sheet({
   children: ReactNode
   /** where focus goes on close when the control that opened the sheet no longer exists */
   returnFocus?: () => HTMLElement | null | undefined
+  /** the arrow keys belong to the board behind: pressing one closes the sheet and steps */
+  yieldsKeys?: boolean
 }) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -64,7 +67,7 @@ export function Sheet({
     setTimeout(() => (asked.current = false), 0)
     latest.current.onClose()
   }, [])
-  useDismiss(open, requestClose)
+  useDismiss(open, requestClose, yieldsKeys)
   // a sheet that goes away while open (a route change) takes the toasts with it: once it is gone they go back to the page
   useLayoutEffect(() => () => queueMicrotask(placeToasts), [])
 

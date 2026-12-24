@@ -10,7 +10,7 @@ import { streakTarget } from './streak'
 import { usePuzzle } from './usePuzzle'
 import { PuzzleStatus, StatusBlock } from './TrainerStatus'
 import { NoPuzzles } from './NoPuzzles'
-import { ActionGrid, AnalyzeButton, HintButton, PuzzleBoard, RetryButton, SolutionButton } from './PuzzleBoard'
+import { ActionGrid, AnalyzeButton, HintButton, PuzzleBoard, RetryButton, SolutionButton, TrainerNav } from './PuzzleBoard'
 import { formatClock } from '../../board/PlayerBar'
 import { kvGet, kvSet } from '../../db/db'
 import { play } from '../../chess/sounds'
@@ -146,8 +146,10 @@ function RushRun({ mode }: { mode: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, score])
 
-  const pz = usePuzzle(phase === 'running' ? puzzle : null, {
+  // the puzzle the run ended on stays on the board, its moves on the arrow keys
+  const pz = usePuzzle(phase === 'ready' ? null : puzzle, {
     stopOnWrong: true,
+    keys: !reviewing,
     onDone: (solved) => {
       if (!puzzle || over.current) return
       void recordAttempt(puzzle, solved, 'rush', false)
@@ -179,6 +181,8 @@ function RushRun({ mode }: { mode: string }) {
           <Skeleton className="aspect-square w-full" />
         ) : phase === 'over' && reviewing ? (
           <PuzzleBoard key={`review-${reviewKey}`} pz={rv} />
+        ) : phase === 'over' && puzzle ? (
+          <PuzzleBoard key={puzzle.id} pz={pz} locked />
         ) : (
           <Board fen="r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 2 3" />
         )
@@ -262,6 +266,7 @@ function RushRun({ mode }: { mode: string }) {
                   {themeList(reviewing.themes, t, 4)}
                 </p>
               )}
+              <TrainerNav at={rv} />
               <ActionGrid>
                 <HintButton onClick={rv.hint} disabled={rv.status !== 'playing'} />
                 <SolutionButton pz={rv} />

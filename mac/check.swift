@@ -26,6 +26,13 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
                 type == .leftMouseDown ? web.mouseDown(with: e) : web.mouseUp(with: e)
             }
             replyHandler(true, nil)
+        } else if let k = body["key"] as? [Any] {
+            // through the window, so a key reaches the page only when the app has given it the keyboard
+            let window = app!.window!
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                window.sendEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, characters: k[1] as! String, charactersIgnoringModifiers: k[1] as! String, isARepeat: false, keyCode: UInt16(k[0] as! Int))!)
+            }
+            replyHandler("\(type(of: window.firstResponder ?? window))", nil)
         } else if let code = body["exit"] as? Int {
             fflush(stdout)
             exit(Int32(code))
@@ -43,7 +50,8 @@ extension App {
         config.userContentController.addScriptMessageHandler(reports, contentWorld: .page, name: "check")
         let mute = "window.AudioContext = undefined; window.Audio = function () { return { play: async () => {}, pause() {} } };"
         config.userContentController.addUserScript(WKUserScript(source: mute, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        let script = try! String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
+        let file = URL(fileURLWithPath: CommandLine.arguments[1])
+        let script = try! [file.deletingLastPathComponent().appendingPathComponent("check-tools.js"), file].map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: ";\n")
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     }
 

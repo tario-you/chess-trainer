@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Chess } from 'chess.js'
 import { ArrowRight, CheckCircle, GraduationCap } from '@phosphor-icons/react'
-import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
+import { useBoardKeys } from '../../board/useBoardKeys'
 import { Panel, toast } from '../../ui/kit'
 import { NotFound } from '../../ui/NotFound'
 import { LESSONS, type LessonStep } from './lessonData'
@@ -16,7 +16,7 @@ import { db, put, type LessonProgressRow } from '../../db/db'
 import { localize } from '../../i18n/content'
 import { usePuzzle, type PuzzleStatus } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
-import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton } from '../puzzles/PuzzleBoard'
+import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton, TrainerBoard, TrainerNav } from '../puzzles/PuzzleBoard'
 
 type State = 'playing' | 'wrong' | 'stepDone' | 'failed' | 'thinking'
 /** An engine score below this (centipawns, for the attacker) means a held draw is really held. */
@@ -48,7 +48,8 @@ export default function LessonPlayer() {
   // practice steps play against the engine here; puzzle steps run through usePuzzle below
   const chess = useRef(new Chess())
   const [fen, setFen] = useState(step?.fen ?? '')
-  const [lastMove, setLastMove] = useState<[string, string] | null>(null)
+  /** the ply of a practice game browsed back to; null follows the game */
+  const [view, setView] = useState<number | null>(null)
   const [practiceState, setState] = useState<State>('playing')
   const [highlights, setHighlights] = useState<Map<string, string> | undefined>()
 
@@ -58,7 +59,7 @@ export default function LessonPlayer() {
     if (!step) return
     chess.current = new Chess(step.fen)
     setFen(step.fen)
-    setLastMove(null)
+    setView(null)
     setHighlights(undefined)
     setState('playing')
     if (step.kind === 'practice') void sharedEngine().newGame()
@@ -94,7 +95,25 @@ export default function LessonPlayer() {
   // as one finished after hints and any number of tries always did.
   const pz = usePuzzle(line, { setupMove: false, onDone: saveStep })
   const state: State = line ? puzzleState(pz.status) : practiceState
-  const board = line ? pz : { fen, lastMove, highlights }
+  // the practice game's moves; `fen` changes with every one of them
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the game is kept in a ref
+  const played = useMemo(() => chess.current.history({ verbose: true }), [fen, step])
+  const at = Math.min(view ?? played.length, played.length)
+  const practice = {
+    fen: at === played.length ? fen : played[at].before,
+    lastMove: at > 0 ? ([played[at - 1].from, played[at - 1].to] as [string, string]) : null,
+    highlights: at === played.length ? highlights : undefined,
+    ply: at,
+    total: played.length,
+    atLive: at === played.length,
+    goto: (to: number) => {
+      const next = Math.max(0, Math.min(played.length, to))
+      if (next === at + 1) playMoveSound(played[at])
+      setView(next === played.length ? null : next)
+    },
+  }
+  useBoardKeys({ ...practice, enabled: step?.kind === 'practice' })
+  const board = line ? pz : practice
 
   const engineReply = async () => {
     if (!step || step.kind !== 'practice') return
@@ -116,7 +135,6 @@ export default function LessonPlayer() {
     const m = playUci(chess.current, r.bestmove)
     if (m) {
       playMoveSound(m)
-      setLastMove([m.from, m.to])
       setFen(chess.current.fen())
     }
     if (chess.current.isGameOver()) {
@@ -152,7 +170,7 @@ export default function LessonPlayer() {
     if (!m) return
     setHighlights(undefined)
     playMoveSound(m)
-    setLastMove([m.from, m.to])
+    setView(null)
     setFen(chess.current.fen())
     if (chess.current.isCheckmate()) return stepComplete()
     if (chess.current.isGameOver()) {
@@ -211,8 +229,10 @@ export default function LessonPlayer() {
   return (
     <BoardLayout
       board={
-        <Board
+        <TrainerBoard
           key={`${stepIdx}-${attempt}`}
+          at={board}
+          running={!finished && state !== 'stepDone' && state !== 'failed'}
           fen={board.fen}
           orientation={solver}
           lastMove={board.lastMove}
@@ -275,6 +295,7 @@ export default function LessonPlayer() {
               </>
             )}
           </div>
+          <TrainerNav at={board} />
           {!finished && (
             <ActionGrid>
               {state === 'stepDone' ? (
