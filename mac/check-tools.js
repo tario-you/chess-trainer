@@ -144,11 +144,33 @@ window.checkTools = (() => {
   /** what the bar at the foot of the board says: whose move it is ('w' or 'b'), or the verdict ('right' or 'wrong') */
   const turnBar = () => document.querySelector('[data-testid=turn]')
   /** a real key press, as the keyboard makes it */
-  const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'], Z: [6, 'z'] }
+  const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'], Z: [6, 'z'], A: [0, 'a'], D: [2, 'd'], H: [4, 'h'], L: [37, 'l'] }
   const strike = async (name) => {
     const owner = await send({ key: KEYS[name] })
     await drawn()
     return owner
+  }
+  /** the chess words marked on the screen, and the meaning shown when the mouse rests on one */
+  const terms = () => [...document.querySelectorAll('main [data-term]')]
+  const meaning = async (word) => {
+    const r = terms().find((x) => x.textContent === word && x.getClientRects().length)?.getBoundingClientRect()
+    if (!r) throw new Error(`${word} has no dotted line`)
+    const tip = () => document.querySelector('[data-testid=term]')
+    await send({ hover: [r.left + r.width / 2, r.top + r.height / 2] })
+    const said = await until('the meaning of ' + word, () => tip()?.matches(':popover-open') && tip().innerText, 2000)
+    const b = tip().getBoundingClientRect()
+    if (b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight || (b.top < r.bottom && b.bottom > r.top)) throw new Error('the meaning of ' + word + ' is out of place')
+    if (!meaning.shot) await send({ shot: 'term' })
+    meaning.shot = true
+    await send({ hover: [r.left + r.width / 2, 4] })
+    await until('the meaning to go', () => !tip(), 2000)
+    return said
+  }
+  /** the skills panel: null while they are not told, else each with the rating and the points */
+  const skills = () => {
+    const rows = [...document.querySelectorAll('[data-testid=skills] li')]
+    if (!rows.length) throw new Error('no skills on the panel')
+    return rows[0].hasAttribute('aria-hidden') ? null : rows.map((li) => li.innerText.split('\n').map((x) => x.trim()))
   }
   /** what a board's side panel leaves off the page, on whichever screen is up: it is as tall as the page and nothing in it scrolls */
   const offPage = () => {
@@ -190,5 +212,5 @@ window.checkTools = (() => {
     }
     before = now
   }, 150)
-  return { turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
+  return { terms, meaning, skills, turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
 })()

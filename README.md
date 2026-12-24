@@ -1,8 +1,9 @@
 > **This is [Open Chess](https://github.com/jupiutrera/open-chess) (GPL-3.0, by jupiutrera and contributors) with a trainer on top.**
 >
-> - **Train** rates each tactic separately, picks the next puzzle from your weak ones at a difficulty you solve three times in four, brings missed puzzles back the same day and after 1, 7 and 30 days, and gives you a level that follows from it. Code: `src/features/train/`; how well it reads a player: `bun scripts/simulate-trainer.ts`.
+> - **Train** rates each tactic separately, picks the next puzzle from your weak ones at a difficulty you solve three times in four, brings missed puzzles back the same day and after 1, 7 and 30 days. It shows the skills each puzzle tested with your rating on them and what the puzzle did to it, and keeps one puzzle on the board until you ask for the next. Code: `src/features/train/`; how well it reads a player: `bun scripts/simulate-trainer.ts`.
 > - **Every wrong move is answered.** Stockfish plays the opponent's best reply on the board and says what it does. Every right move says why it works: the pin, the fork, the mate net. Code: `src/features/puzzles/why.ts`.
-> - **The arrow keys** walk through the moves on every board. The right button draws yellow arrows and marks squares red.
+> - **Every chess word** has a dotted line and is explained while the mouse is on it (English and Chinese). Code: `src/ui/glossary`.
+> - **The arrow keys**, or A and D, or H and L, walk through the moves on every board; Z hides both sidebars. The right button draws yellow arrows and marks squares red.
 > - **Mac app:** `bash mac/build.sh` puts it in `/Applications`; `bash mac/check.sh` plays it unseen.
 > - **Progress on GitHub:** the Mac app keeps your progress in a private `chess-progress` repository of your own, through the [`gh`](https://cli.github.com) you are signed in with. No token is stored.
 >

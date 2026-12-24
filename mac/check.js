@@ -2,13 +2,13 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, turnBar, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
+  const { send, log, wait, until, text, errors, terms, meaning, skills, turnBar, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
   const used = new Set()
   let misses = 0, flashes = 0
   /** which puzzle is on the board, by what is on it */
   const find = () => bank.get(key(pieces(), black()))
   const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
-  const tiles = () => document.querySelector('[data-testid=today]').innerText.split('/')[0].trim()
+  const label = (th) => ({ hangingPiece: 'Hanging piece', mateIn1: 'Mate in 1', mateIn2: 'Mate in 2', mateIn3: 'Mate in 3' })[th] ?? th.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase()).replace(/^./, (c) => c.toUpperCase())
 
   const solve = async (p, wrongFirst) => {
     // whose move it is, at the foot of the board and across it: the side the pieces say
@@ -93,56 +93,71 @@
     draw()
     await wait(1000)
     await log(`page is ${document.visibilityState}, ${frames} frames in a second`)
-    await until('the trainer', () => /Finding your level/.test(text()))
+    await until('the trainer', () => /Skills tested/.test(text()))
     await load()
     await log(`puzzles in the app: ${bank.size}`)
     const N = window.__puzzles ?? 24
-    let known
+    const rating = new Map()
+    const NOT = /^(crushing|advantage|equality|short|long|veryLong|oneMove|master|masterVsMaster|superGM|opening|middlegame|endgame|mate|mateIn[45]|clearance|smotheredMate|promotion|discoveredCheck|doubleCheck|queensideAttack|capturingDefender|interference|attackingF2F7|xRayAttack|enPassant|castling|underPromotion|zugzwang|(bishop|knight|queen|queenRook)Endgame|\w+Mate)$/
     for (let n = 0; n < N; n++) {
       const p = await until('a puzzle on the board', () => !/Next puzzle/.test(text()) && /to move/.test(text()) && board() && find(), 12000)
-      solve.before = tiles()
-      if (/Weak spot|Measuring|missed this/.test(text()) || reasons().length) throw new Error('the tactic is given away before the answer')
+      if (skills() || /missed this/.test(text()) || reasons().length) throw new Error('the tactic is given away before the answer')
       const again = used.has(p[0])
       used.add(p[0])
       const wrong = await solve(p, [2, 5, 9, 12, 16].includes(n))
       const t = text()
       if (wrong !== (coach().dataset.end === 'found') || wrong !== /Correct, you got it!/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
       if (leftOut()) throw new Error('left out though it fits: ' + leftOut())
-      // points: a first right answer gains some and shows no minus anywhere, a miss is the other way round
-      const signs = [...document.querySelectorAll('main .bl-side .text-loss-text, main .bl-side .text-win-text')].map((e) => e.innerText.trim())
-      if (!again && !signs.length && /Level \d+/.test(t)) throw new Error('no points shown after a first try')
-      if (signs.some((x) => x.startsWith(wrong ? '+' : '−'))) throw new Error(`a ${wrong ? 'miss' : 'right answer'} shows ${signs}`)
-      if (tiles() !== String(n + 1)) throw new Error(`day count is ${tiles()} after ${n + 1}`)
-      const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
-      await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${why} · ${/Level \d+/.exec(t)?.[0] ?? 'finding ' + /\d+%/.exec(t)?.[0]}`)
-      if (n === 2) await send({ shot: 'missed' })
-      if (/Level \d+/.test(t) && !known) {
-        known = n + 1
-        await send({ shot: 'level-found' })
+      // every skill the puzzle tests, by name, with the rating on it and what this try did to that rating
+      const told = skills()
+      const asked = p[4].split(' ').filter((th) => th === 'backRankMate' || !NOT.test(th)).map(label).sort()
+      if (told.map((x) => x[0]).sort().join() !== asked.join()) throw new Error(`the skills are ${told.map((x) => x[0])}, the puzzle tests ${asked}`)
+      for (const [name, now, points] of told) {
+        if (!/^\d{3,4}$/.test(now)) throw new Error(`no rating for ${name}: ${now}`)
+        if (again ? points : !(wrong ? /^−\d+$/ : /^\+\d+$/).test(points)) throw new Error(`${name} shows ${points} after a ${wrong ? 'miss' : 'right answer'}${again ? ' on a puzzle seen before' : ''}`)
+        const [was, when] = rating.get(name) ?? []
+        if (again && when === n - 1 && was !== now) throw new Error(`${name} moved on a puzzle seen before`)
+        rating.set(name, [now, n])
+        const inList = [...document.querySelectorAll('[data-testid=tactics] li')].map((li) => li.innerText.split('\n').filter((x) => x.trim())).find((x) => x[0].trim() === name)
+        if (inList && inList.at(-1).trim() !== now) throw new Error(`${name} is ${now} above and ${inList.at(-1)} in the list`)
+        if (!terms().some((x) => x.textContent === name && getComputedStyle(x).textDecorationStyle === 'dotted')) throw new Error(`${name} has no dotted line`)
       }
+      if (n === 0) await log('   ' + (await meaning(told[0][0])))
+      if (wrong && !/only your first try counts/.test(t)) throw new Error('points are lost under a right answer with no word of why')
+      if (/Level|Today/.test(t)) throw new Error('the level or the day is back on the panel')
+      const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
+      await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${told.map((x) => x.join(' ')).join(', ')} · ${why}`)
+      if (n === 2) await send({ shot: 'missed' })
       if (n === N - 1) await send({ shot: 'training' })
       if (n % 2) button('Next puzzle').click()
       else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
       await until('the next one', () => !/Next puzzle/.test(text()), 5000)
     }
-    if (!known) throw new Error('no level after ' + N)
     if (flashes < N - 2) throw new Error(`the turn flashed on ${flashes} boards of ${N}`)
     const saved = await rows('puzzleAttempts')
     const kv = (await rows('kv')).find((r) => r.id === 'puzzleRating')
     await log(`presses: ${released()} landed, every move taken`)
     await log(`saved: ${saved.length} tries, ${saved.filter((a) => a.solved).length} solved; rating kept ${kv.value.rating}`)
     if (saved.length !== N) throw new Error('saved tries differ')
-    const level = /Level \d+/.exec(text())[0]
-    // away and back: the level is worked out again from what was saved
-    location.hash = '#/puzzles'
-    await until('the puzzles page', () => /Run modes/.test(text()))
-    location.hash = '#/'
-    await until('home', () => /What are we training/.test(text()))
-    await wait(500)
-    await send({ shot: 'home' })
-    location.hash = '#/train'
-    await until('the level again', () => text().includes(level))
-    await log(`back after leaving: ${level}, ${tiles()} done today`)
+    // away and back: the same puzzle, not another one
+    const early = key(pieces(), black())
+    await until('the opponent to move first', () => status() === 'playing')
+    await wait(400)
+    const given = key(pieces(), black())
+    const kept = () => JSON.parse(localStorage.getItem('oc-puzzle:train')).pick.puzzle.id
+    const id = kept()
+    await log(`given ${id}${early === given ? '' : ', first seen before its opening move'}`)
+    for (const [away, there] of [['#/puzzles', /Run modes/], ['#/', /What are we training/]]) {
+      location.hash = away
+      await until(away, () => there.test(text()))
+      await send({ shot: away === '#/' ? 'home' : 'puzzles' })
+      location.hash = '#/train'
+      await until('the trainer again', () => board() && status() === 'playing')
+      await wait(700)
+      if (key(pieces(), black()) !== given) throw new Error(`another puzzle after leaving for ${away}: ${id}, then ${kept()}`)
+    }
+    localStorage.setItem('check-given', given)
+    await log('the same puzzle after leaving twice')
     // Stockfish and the rest of the app inside the same web view
     location.hash = '#/analysis?fen=' + encodeURIComponent('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1')
     await until('Stockfish to find mate in 1', () => /M1|#1/.test(text()), 25000)

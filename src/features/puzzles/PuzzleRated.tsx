@@ -8,22 +8,33 @@ import { usePuzzle } from './usePuzzle'
 import { StatusBlock } from './PuzzleCoach'
 import { PuzzleTurnBar } from './TurnBar'
 import { NoPuzzles } from './NoPuzzles'
+import { dropKept, readKept, useKept, type Progress } from './kept'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 
+interface Given {
+  puzzle: Puzzle
+  delta: number | null
+}
+
 export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
-  const { t } = useTranslation()
-  const nav = useNavigate()
   const [params] = useSearchParams()
   const theme = params.get('theme') ?? undefined
+  const slot = daily ? 'daily' : theme ? `theme:${theme}` : 'rated'
+  return <Rated key={slot} slot={slot} daily={daily} theme={theme} />
+}
+
+function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: string }) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [empty, setEmpty] = useState<NoPuzzleReason | null>(null)
   const [rating, setRating] = useState<number | null>(null)
   const [delta, setDelta] = useState<number | null>(null)
   const [key, setKey] = useState(0)
-  /** the theme ('' for none) whose unplayed puzzles ran out and the user asked for played ones again */
-  const [seenOk, setSeenOk] = useState<string | null>(null)
-  const includeSeen = seenOk === (theme ?? '')
-  const setIncludeSeen = () => setSeenOk(theme ?? '')
+  /** the unplayed puzzles ran out and the user asked for played ones again */
+  const [includeSeen, setIncludeSeen] = useState(false)
+  /** where the puzzle was left, when it is one come back to */
+  const [from, setFrom] = useState<Progress | null>(null)
 
   // the attempt guard: one result per puzzle shown (a puzzle served twice in a row is a new attempt)
   const recorded = useRef<string | null>(null)
@@ -45,25 +56,44 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
     }
     recorded.current = null
     shownId.current = p?.id ?? null
+    if (!p) dropKept(slot)
     setEmpty(p ? null : await noPuzzleReason())
+    setFrom(null)
     setPuzzle(p)
     setKey((k) => k + 1)
-  }, [daily, theme, includeSeen])
+  }, [slot, daily, theme, includeSeen])
 
+  // one puzzle at a time: the one on the board stays until the next is asked for
+  const opened = useRef(false)
   useEffect(() => {
-    void load()
-  }, [load])
+    const open = async () => {
+      const kept = opened.current ? null : readKept<Given>(slot)
+      opened.current = true
+      // the day's puzzle is kept for its day
+      if (!kept || (daily && kept.puzzle.id !== (await dailyPuzzle())?.id)) return load()
+      setRating((await getPuzzleRating()).rating)
+      recorded.current = kept.progress?.end ? kept.puzzle.id : null
+      shownId.current = kept.puzzle.id
+      setFrom(kept.progress)
+      setDelta(kept.delta)
+      setPuzzle(kept.puzzle)
+      setKey((k) => k + 1)
+    }
+    void open()
+  }, [load, slot, daily])
 
   const retry = () => {
     // the rating change belongs to the first try; a retry is practice and records nothing
     attempt.current++
     setDelta(null)
+    setFrom(null)
     setPuzzle((p) => (p ? { ...p } : p))
     setKey((k) => k + 1)
   }
 
   const pz = usePuzzle(puzzle, {
     answerWrong: true,
+    from,
     onDone: async (solved) => {
       if (!puzzle || recorded.current === puzzle.id) return
       recorded.current = puzzle.id
@@ -79,6 +109,8 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
     },
   })
 
+  useKept<Given>(slot, puzzle && { puzzle, delta }, pz)
+
   const done = pz.status === 'solved' || pz.status === 'failed'
 
   const title = daily ? t('puzzles.daily') : theme ? t(`themes.${theme}`, theme) : t('puzzles.rated')
@@ -88,7 +120,7 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
       <div className="mx-auto max-w-md p-6">
         <Panel>
           <h1 className="px-5 pt-5 text-lg font-extrabold">{title}</h1>
-          <NoPuzzles reason={empty} theme={theme} onRetry={() => void load()} onIncludePlayed={daily ? undefined : setIncludeSeen} />
+          <NoPuzzles reason={empty} theme={theme} onRetry={() => void load()} onIncludePlayed={daily ? undefined : () => setIncludeSeen(true)} />
         </Panel>
       </div>
     )

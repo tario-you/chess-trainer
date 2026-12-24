@@ -7,6 +7,7 @@ import { useSettings } from '../../settings'
 import { pickPromotion } from './promotion'
 import { solverColor as setupSolver } from './puzzlesData'
 import { refute, type Refutation } from './why'
+import type { Progress } from './kept'
 
 /** 'wrong': a wrong move is on the board and its answer is being found; 'refuted': the answer is on the board too. */
 export type PuzzleStatus = 'loading' | 'playing' | 'correct' | 'wrong' | 'refuted' | 'checking' | 'solved' | 'failed'
@@ -59,6 +60,8 @@ export interface PuzzleOptions {
   keys?: boolean
   /** a wrong move stays, and the opponent's best answer to it is played out; without it the move snaps back */
   answerWrong?: boolean
+  /** where the puzzle was left: it goes on from there */
+  from?: Progress | null
 }
 
 const NO_STEPS: Step[] = []
@@ -162,6 +165,15 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     setOwner(puzzle)
     setFailed(false)
     setHighlights(undefined)
+    const { from } = optsRef.current
+    if (from) {
+      show(playOn(opening, puzzle.moves.slice(0, from.played)))
+      setFailed(from.failed)
+      setMisses(from.misses)
+      setEnd(from.end)
+      setStatus(!from.end ? 'playing' : from.end === 'solved' ? 'solved' : 'failed')
+      return clearTimers
+    }
     if (optsRef.current.setupMove === false) {
       setStatus('playing')
       return clearTimers

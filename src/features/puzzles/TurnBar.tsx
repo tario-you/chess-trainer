@@ -6,6 +6,7 @@ import type { Side } from '../../chess/types'
 import { uciOf } from '../../chess/util'
 import { useSettings } from '../../settings'
 import { reasonText, refutationText, useTold } from './PuzzleCoach'
+import { Signed } from './Signed'
 import type { PuzzleState } from './usePuzzle'
 import { useWhys } from './useWhys'
 
@@ -38,7 +39,7 @@ export function TurnBar({ color, tone = 'turn', title, sub, children }: { color:
       <Mover color={color} size={40} />
       <div className="min-w-0 flex-1">
         <div className={`truncate font-extrabold ${sub ? 'text-lg leading-6' : 'text-2xl'}`}>{title ?? t(turnText(color))}</div>
-        {sub && <div className="line-clamp-1 text-ui leading-5 font-semibold">{sub}</div>}
+        {sub && <div className="truncate text-ui leading-5 font-semibold">{sub}</div>}
       </div>
       {children}
     </div>
@@ -46,7 +47,7 @@ export function TurnBar({ color, tone = 'turn', title, sub, children }: { color:
 }
 
 /** The bar of a puzzle. With the sidebars hidden it also says why and holds the buttons the panel had. */
-export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points }: { pz: PuzzleState; /** the panel stays when the sidebars go, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null }) {
+export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points, skills }: { pz: PuzzleState; /** the panel stays when the sidebars go, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
   const { t } = useTranslation()
   const alone = useSettings((s) => s.focus) && !withPanel
   const { status, end, trial, solverColor: color } = pz
@@ -80,10 +81,20 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points }: { pz
             {title}
             {told && (
               <span className="tabular ml-2">
-                {told > 0 ? '+' : '−'}
-                {Math.abs(told)}
+                <Signed n={told} />
               </span>
             )}
+            {alone &&
+              skills?.map((s) => (
+                <span key={s.name} className="tabular ml-3 text-ui font-bold">
+                  {s.name} {s.rating}
+                  {s.moved !== null && (
+                    <b className="ml-1 rounded bg-black/20 px-1 font-extrabold">
+                      <Signed n={s.moved} />
+                    </b>
+                  )}
+                </span>
+              ))}
           </>
         )
       }

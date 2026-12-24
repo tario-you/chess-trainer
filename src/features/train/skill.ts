@@ -45,8 +45,8 @@ export interface Skill {
   /** per entry of `mean`: tries that asked for that motif */
   seen: Uint32Array
   at: number
-  /** the highest level reached; 0 until the level is found */
-  level: number
+  /** the overall rating was known well enough once: it stays found */
+  found: boolean
 }
 
 export function newSkill(): Skill {
@@ -54,7 +54,7 @@ export function newSkill(): Skill {
   mean[0] = START
   const cov = new Float64Array(N * N)
   for (let i = 0; i < N; i++) cov[i * N + i] = (i ? MOTIF_SD : START_SD) ** 2
-  return { mean, cov, tries: 0, seen: new Uint32Array(N), at: 0, level: 0 }
+  return { mean, cov, tries: 0, seen: new Uint32Array(N), at: 0, found: false }
 }
 
 /** The motifs of a puzzle that are measured. */
@@ -112,24 +112,15 @@ export function learn(s: Skill, rating: number, motifs: readonly string[], solve
   for (const [i] of w) s.seen[i]++
   s.tries++
   s.at = at
-  if (placed(s)) s.level = Math.max(s.level, levelOf(solid(s)))
+  s.found = placed(s)
 }
 
-export const LEVEL_STEP = 50
-const LEVEL_ONE = 400
-/** the level is found once the rating is known this well */
+/** the player's rating is found once it is known this well */
 const PLACED_SD = 110
 
 export const rating = (s: Skill) => Math.round(s.mean[0])
 const sd = (s: Skill) => Math.sqrt(s.cov[0])
-/** The rating the player holds even on a bad day: levels are earned on this one. */
-const solid = (s: Skill) => s.mean[0] - sd(s)
-export const placed = (s: Skill) => s.level > 0 || sd(s) < PLACED_SD
-/** 0 to 1: how far the search for the level has come. */
-export const placement = (s: Skill) => (placed(s) ? 1 : Math.max(0, (START_SD - sd(s)) / (START_SD - PLACED_SD)))
-export const levelOf = (r: number) => Math.max(1, Math.floor((r - LEVEL_ONE) / LEVEL_STEP) + 1)
-/** 0 to 1: how much of the current level is done. */
-export const toNextLevel = (s: Skill) => Math.min(1, Math.max(0, (solid(s) - LEVEL_ONE) / LEVEL_STEP - (s.level - 1)))
+export const placed = (s: Skill) => s.found || sd(s) < PLACED_SD
 
 /** How far a motif sits from the player's overall rating, and how unsure that is. */
 export function offset(s: Skill, motif: string): { mean: number; sd: number } {

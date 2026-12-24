@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { keepsKeys, overlayOpen } from '../ui/kit'
+import { keepsKeys, letterOf, overlayOpen, takesLetters } from '../ui/kit'
+
+/** The letters that step like ← and →: A and D for the left hand, H and L for the right. */
+const STEP: Record<string, number> = { a: -1, h: -1, d: 1, l: 1 }
 
 /** Inputs that hold no text and make nothing of the arrow keys: pressing one must not take the keys from the board. */
 const KEYLESS = ['checkbox', 'button', 'submit', 'reset', 'file', 'image', 'color']
@@ -16,7 +19,7 @@ function wantsKeys(el: HTMLElement | null): boolean {
 }
 
 /**
- * Lichess-style keys for any board with a move history: ← → step, ↑ / Home first,
+ * Lichess-style keys for any board with a move history: ← → step, and A D or H L; ↑ / Home first,
  * ↓ / End last, F flips. Ignored while typing or with a sheet open.
  */
 export function useBoardKeys({ ply, total, goto, flip, enabled = true }: { ply: number; total: number; goto: (ply: number) => void; flip?: () => void; enabled?: boolean }) {
@@ -27,13 +30,14 @@ export function useBoardKeys({ ply, total, goto, flip, enabled = true }: { ply: 
       const el = e.target as HTMLElement | null
       const s = state.current
       if (!s.enabled || e.altKey || e.ctrlKey || e.metaKey || wantsKeys(el)) return
+      const letter = takesLetters(el) ? null : letterOf(e)
       const to =
-        e.key === 'ArrowLeft' ? s.ply - 1 : e.key === 'ArrowRight' ? s.ply + 1 : e.key === 'ArrowUp' || e.key === 'Home' ? 0 : e.key === 'ArrowDown' || e.key === 'End' ? s.total : null
+        letter && letter in STEP ? s.ply + STEP[letter] : e.key === 'ArrowLeft' ? s.ply - 1 : e.key === 'ArrowRight' ? s.ply + 1 : e.key === 'ArrowUp' || e.key === 'Home' ? 0 : e.key === 'ArrowDown' || e.key === 'End' ? s.total : null
       if (to !== null) {
         if (keepsKeys()) return
         e.preventDefault()
         s.goto(Math.max(0, Math.min(s.total, to)))
-      } else if ((e.key === 'f' || e.key === 'F') && s.flip && !overlayOpen() && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
+      } else if (letter === 'f' && s.flip && !overlayOpen()) {
         e.preventDefault()
         s.flip()
       }

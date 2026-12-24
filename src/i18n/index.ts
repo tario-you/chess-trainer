@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next'
 import es from './es.json'
 import en from './en.json'
 import { useSettings, type Lang } from '../settings'
+import { learnWords } from '../ui/glossary'
 import { polishPlurals } from './polishPlurals'
 import { portuguesePlurals } from './portuguesePlurals'
 
@@ -36,7 +37,7 @@ export const i18nReady = i18n
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   })
-  .then(() => ensureLang(initial))
+  .then(() => Promise.all([ensureLang(initial), learnWords(initial)]))
   .then(() => i18n.changeLanguage(initial))
   .catch(() => undefined)
 
@@ -44,7 +45,9 @@ async function applyLang() {
   const lang = useSettings.getState().lang
   await ensureLang(lang)
   // the user may have picked another language while this chunk loaded: only the latest pick wins
-  if (useSettings.getState().lang === lang) await i18n.changeLanguage(lang)
+  if (useSettings.getState().lang !== lang) return
+  await learnWords(lang)
+  await i18n.changeLanguage(lang)
 }
 
 useSettings.subscribe((s) => {

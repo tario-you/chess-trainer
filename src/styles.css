@@ -733,6 +733,19 @@ cg-board square[class*='mark-'] {
   }
 }
 
+/* a chess word that is explained while the pointer is on it (ui/Terms.tsx) */
+[data-term] {
+  text-decoration: underline dotted 1.5px color-mix(in srgb, currentColor 65%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+:is(a, button) [data-term] {
+  cursor: inherit;
+}
+:is(nav, [popover]) [data-term] {
+  text-decoration: none;
+}
+
 .turn-flash {
   animation: turn-flash 1100ms var(--ease-out) both;
 }

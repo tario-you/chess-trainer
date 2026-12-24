@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 
 /**
  * Keeps a side panel on the page: when its content is taller than the panel, the parts marked `data-drop` go,
- * highest number first, until the rest fits. Measured after every change, the content's own included (a reason
+ * highest number first, until the rest fits; if it still doesn't, the panel is marked `data-tight` and its parts sit
+ * closer. Measured after every change, the content's own included (a reason
  * that arrives late can take another line). On a phone the panel grows with its content and nothing goes.
  */
 export function useRoom<T extends HTMLElement>() {
@@ -14,11 +15,14 @@ export function useRoom<T extends HTMLElement>() {
     // a scrollbar shown while everything is tried would narrow the text, and count lines that are not there
     el.style.overflowY = 'hidden'
     for (const p of parts) p.hidden = false
+    delete el.dataset.tight
+    // a height that is not a whole number is rounded up on one side only
+    const over = () => el.scrollHeight - el.clientHeight > 1
     for (const p of parts) {
-      // a height that is not a whole number is rounded up on one side only
-      if (el.scrollHeight - el.clientHeight <= 1) break
+      if (!over()) break
       p.hidden = true
     }
+    if (over()) el.dataset.tight = ''
     el.style.overflowY = ''
   }, [])
   useLayoutEffect(fit)

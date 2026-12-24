@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar, terms, meaning, skills } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -35,18 +35,23 @@
   }
   const changed = (was, what) => until(what, () => placed() !== was, 1500)
   const back = (to, what) => until(what, () => placed() === to, 1500)
+  let turns = 0
   /** every way through the moves of the board on screen, which has at least `least` of them; ends where it began */
   const walk = async (least) => {
     const here = placed()
     const trail = [here]
+    // the arrows and the letters that do the same, each in its turn
+    const names = { back: ['Left', 'A', 'H'], on: ['Right', 'D', 'L'] }
     for (let i = 0; i < least; i++) {
-      await strike('Left')
-      await changed(trail[i], `Left to go back (${i + 1})`)
+      const by = names.back[turns++ % 3]
+      await strike(by)
+      await changed(trail[i], `${by} to go back (${i + 1})`)
       trail.push(placed())
     }
     for (let i = least - 1; i >= 0; i--) {
-      await strike('Right')
-      await back(trail[i], `Right to go on (${i + 1})`)
+      const by = names.on[turns++ % 3]
+      await strike(by)
+      await back(trail[i], `${by} to go on (${i + 1})`)
     }
     await strike('Up')
     await changed(here, 'Up to go to the start')
@@ -139,7 +144,7 @@
   }
 
   try {
-    await until('the trainer', () => /Finding your level/.test(text()))
+    await until('the trainer', () => /Skills tested/.test(text()))
     await load()
     await check('Train, before any click', async () => {
       await ready()
@@ -178,6 +183,8 @@
       for (let i = 0; i < 32; i++) await seed('puzzleAttempts', { id: 'seed' + i, puzzleId: 'seed' + i, rating: 1200, solved: i % 3 > 0, mode: 'train', date: days(4) + i * 1000, motifs: [seen[i % 8]] })
       await seed('puzzleAttempts', { id: 'long', puzzleId: id, rating: 1230, solved: false, mode: 'train', date: days(3), motifs })
       for (let i = 0; i < 6; i++) await seed('puzzleAttempts', { id: 'later' + i, puzzleId: 'later' + i, rating: 1200, solved: true, mode: 'train', date: days(3) + 1000 + i, motifs: ['fork'] })
+      // the puzzle left on the board gives way to the one planted here
+      localStorage.removeItem('oc-puzzle:train')
       await go('/train')
       const p = await ready()
       if (p[0] !== id) throw new Error('another puzzle came: ' + p[0])
@@ -193,8 +200,56 @@
       const kept = (await rows('puzzleAttempts')).filter((a) => a.puzzleId === id)
       if (kept.length !== 2 || kept.some((a) => a.solved)) throw new Error('the solution asked for is not kept as a miss')
     })
+    await check('One puzzle at a time', async () => {
+      const leave = async (path) => {
+        await go(path)
+        await until('the board', () => board() && ['playing', 'solved', 'failed'].includes(status()), 8000)
+        await wait(700)
+      }
+      for (const path of ['/train', '/puzzles/rated', '/puzzles/rated?theme=pin']) {
+        if (path !== '/train') await go(path)
+        if (button('Next puzzle')) await click('Next puzzle')
+        const p = await ready()
+        const here = placed()
+        await leave(path)
+        if (placed() !== here) throw new Error(path + ': another puzzle after leaving it')
+        // a wrong move made, then away: the same puzzle to find, its miss counted once
+        const tries = (await rows('puzzleAttempts')).length
+        await miss(p[2].split(' ')[1])
+        const said = await answered(null)
+        await leave(path)
+        if (said && (placed() !== here || status() !== 'playing')) throw new Error(path + ': the puzzle missed is not the one to go on with')
+        if (said && path === '/train' && !skills()?.every((x) => x[2].startsWith('−'))) throw new Error('the points of the miss are gone')
+        if (said) await click('Show solution')
+        await until('the end', () => ['solved', 'failed'].includes(status()), 8000)
+        await strike('Down')
+        const end = placed()
+        await wait(300)
+        if (placed() !== end) throw new Error('the solution goes on by itself')
+        // finished, then away: still there with its solution, until the next one is asked for
+        await leave(path)
+        if (placed() !== end || !document.querySelector('[data-testid=solution] li')) throw new Error(path + ': the finished puzzle is gone')
+        const kept = (await rows('puzzleAttempts')).length - tries
+        if (kept !== 1) throw new Error(`${path}: one puzzle counted ${kept} times`)
+        await walk(1)
+        await click('Next puzzle')
+        await until('another one', () => find() && find()[0] !== p[0] && /to move/.test(text()), 8000)
+      }
+    })
+    await check('Every chess word explained', async () => {
+      await go('/puzzles/daily')
+      location.hash = '#/puzzles'
+      await until('the themes', () => /Zugzwang/.test(text()) && terms().length > 25)
+      const words = new Set(terms().map((x) => x.textContent))
+      for (const w of ['Intermezzo', 'Fork', 'Skewer', 'Zugzwang', 'X-ray attack', 'Back rank mate', 'Attacking f2/f7']) if (!words.has(w)) throw new Error(w + ' has no dotted line')
+      document.querySelector('main').scrollTop = 1e6
+      await wait(300)
+      if (!(await meaning('Intermezzo')).startsWith('Intermezzo. A surprise move')) throw new Error('intermezzo is not explained')
+    })
     await check('Both sidebars hidden', async () => {
       await go('/train')
+      await wait(700)
+      if (button('Next puzzle')) await click('Next puzzle')
       const nav = () => document.querySelector('nav')?.getBoundingClientRect().width || 0, panel = () => document.querySelector('.bl-side').getBoundingClientRect().width
       const wide = () => board().getBoundingClientRect().width
       let p = await ready()
@@ -209,7 +264,8 @@
       const here = placed()
       await miss(p[2].split(' ')[1])
       if (await answered(null)) {
-        if (!/ is wrong\s*−\d+\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        if (!/ is wrong[\s\S]*−\d+\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        if (!/ is wrong(.+ \d{3,4}−\d+)+(White|Black) answers/.test(turnBar().textContent)) throw new Error('the bar does not name the skills: ' + turnBar().textContent)
         await send({ shot: 'focus-wrong' })
         bar('Try again').click()
         await back(here, 'Try again on the bar')
@@ -407,6 +463,9 @@
       await changed(here, 'Left with the empty move field focused')
       await strike('Right')
       await back(here, 'Right with the empty move field focused')
+      // a letter there is text: d is the start of d4, not a step
+      await strike('A')
+      if (placed() !== here || field.value !== 'a') throw new Error(`the letter A in the move field reads "${field.value}"`)
     })
     await check('Variant', async () => {
       await go('/variants/atomic/play?vs=human')

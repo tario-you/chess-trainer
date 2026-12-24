@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PuzzleAttemptRow } from '../../db/db'
 import type { Puzzle } from '../puzzles/puzzlesData'
 import { comebacks, motifOrder, pickNext, type Source } from './pick'
-import { MOTIFS, chance, learn, levelOf, motifRating, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
+import { MOTIFS, chance, learn, motifRating, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
 
 const DAY = 86_400_000
 const noon = new Date(2026, 2, 1, 12).getTime()
@@ -56,15 +56,12 @@ describe('the skill', () => {
     expect(chance(s, ratingFor(s, ['pin'], 0.75), ['pin'])).toBeCloseTo(0.75, 1)
   })
 
-  it('never takes a level back', () => {
+  it('never goes back to looking for a rating it has found', () => {
     // the overall rating is only sure once many tactics agree on it
     const s = settle(Object.fromEntries(MOTIFS.map((m) => [m, 1500])), 8)
-    const level = s.level
     expect(placed(s)).toBe(true)
-    expect(level).toBeGreaterThan(levelOf(1250))
-    for (let i = 0; i < 20; i++) learn(s, 1300, [MOTIFS[i]], false, noon + DAY)
-    expect(rating(s)).toBeLessThan(1400)
-    expect(s.level).toBe(level)
+    s.cov[0] = 350 ** 2
+    expect(placed(s)).toBe(true)
   })
 
   it('counts only the first try at a puzzle, and no clocked or given-away ones', () => {

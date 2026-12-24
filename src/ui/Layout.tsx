@@ -4,8 +4,9 @@ import { DotsThreeOutline, SidebarSimple } from '@phosphor-icons/react'
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Logo } from './Logo'
 import { AppIcon } from './AppIcon'
-import { BoardScreenSkeleton, HubSkeleton, SetupSkeleton, overlayOpen, useDismiss } from './kit'
+import { BoardScreenSkeleton, HubSkeleton, SetupSkeleton, letterOf, overlayOpen, takesLetters, useDismiss } from './kit'
 import { useSettings } from '../settings'
+import { Terms } from './Terms'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useRouteChange } from './useRouteChange'
 import { NAV_ROUTES, navItemFor, skeletonFor, type NavItem } from './routes'
@@ -47,11 +48,7 @@ function useFocus(): [boolean, () => void] {
   const toggle = () => useSettings.setState((s) => ({ focus: !s.focus }))
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null
-      const typing = el?.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !['checkbox', 'button', 'radio', 'range'].includes(el.type))
-      // an input method for Chinese or Japanese takes the letter and names it Process
-      const z = e.key.toLowerCase() === 'z' || (e.key === 'Process' && e.code === 'KeyZ')
-      if (!z || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing || overlayOpen()) return
+      if (letterOf(e) !== 'z' || e.repeat || takesLetters(e.target) || overlayOpen()) return
       e.preventDefault()
       toggle()
     }
@@ -86,6 +83,7 @@ export function Layout() {
 
   return (
     <div className="flex h-full pt-[var(--inset-top)]" data-focus={focus || undefined}>
+      <Terms />
       <a
         href="#main"
         onClick={skipToMain}

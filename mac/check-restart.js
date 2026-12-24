@@ -1,22 +1,20 @@
-// The app opened again after check.js: the day's 24 tries are still there, and one more (a hint is a miss) makes 25.
+// The app opened again after check.js: the puzzle it was closed on is still the one on the board, and the 24 tries are
+// there with one more (a hint is a miss).
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const send = (m) => window.webkit.messageHandlers.check.postMessage(m)
-  const today = () => Number(document.querySelector('[data-testid=today]')?.innerText.split('/')[0] ?? NaN)
-  const until = async (f) => {
-    for (let i = 0; i < 200; i++) {
-      if (f()) return true
-      await new Promise((r) => setTimeout(r, 50))
-    }
-    return false
-  }
+  const { send, until, board, black, pieces, key, status, skills, rows } = window.checkTools
   const hint = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim() === 'Hint' && !b.disabled)
-  const ready = await until(hint)
-  const before = today()
-  const level = document.querySelector('h1').innerText
-  hint()?.click()
-  const counted = ready && (await until(() => today() === before + 1))
-  await send({ log: `opened again: ${level}, ${before} done today, one more makes ${today()}` })
-  await send({ exit: counted && before === 24 && /Level/.test(level) ? 0 : 1 })
+  try {
+    await until('the board', () => board() && status() === 'playing' && hint())
+    const same = key(pieces(), black()) === localStorage.getItem('check-given')
+    const before = (await rows('puzzleAttempts')).length
+    hint().click()
+    await until('the hint to count', async () => (await rows('puzzleAttempts')).length === before + 1 && skills(), 5000)
+    await send({ log: `opened again: ${same ? 'the same puzzle' : 'ANOTHER PUZZLE'}, ${before} tries kept, one more after a hint: ${skills().map((x) => x.join(' '))}` })
+    await send({ exit: same && before === 24 && skills().every((x) => x[2].startsWith('−')) ? 0 : 1 })
+  } catch (e) {
+    await send({ log: 'FAILED ' + e.message })
+    await send({ exit: 1 })
+  }
 })()

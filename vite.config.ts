@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 // the defaults in src/settings.ts: only these are precached, the other sets cache when picked
 const DEFAULT_PIECES = 'staunty'
@@ -88,8 +89,10 @@ export default defineConfig({
       },
     },
   },
+  resolve: { alias: { '@words': fileURLToPath(new URL('src/ui/glossary', import.meta.url)) } },
   plugins: [
-    react(),
+    // elements are made by src/ui/glossary/jsx-runtime.ts, which marks the chess words in the app's text
+    react({ jsxImportSource: '@words' }),
     tailwindcss(),
     csp(),
     VitePWA({

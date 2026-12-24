@@ -26,6 +26,12 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
                 type == .leftMouseDown ? web.mouseDown(with: e) : web.mouseUp(with: e)
             }
             replyHandler(true, nil)
+        } else if let p = body["hover"] as? [Double] {
+            let web = app!.web!
+            let e = NSEvent.mouseEvent(with: .mouseMoved, location: web.convert(NSPoint(x: p[0], y: p[1]), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: web.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+            // the mouse's moves go to whoever watches over the web view, not to the view itself
+            for area in web.trackingAreas { (area.owner as? NSObject)?.perform(#selector(NSResponder.mouseMoved(with:)), with: e) }
+            replyHandler(true, nil)
         } else if let p = body["right"] as? [Double] {
             let web = app!.web!
             func event(_ type: NSEvent.EventType, _ x: Double, _ y: Double) -> NSEvent {
@@ -59,11 +65,17 @@ extension NSEvent {
     @objc class func noButtons() -> Int { 0 }
 }
 
+extension NSWindow {
+    /// A page tells its content that the mouse moved only in the window being used: the check's is, as far as it knows.
+    @objc func alwaysKey() -> Bool { true }
+}
+
 extension App {
     func prepareCheck(_ config: WKWebViewConfiguration) {
         setvbuf(stdout, nil, _IOLBF, 0)
         reports.app = self
         method_exchangeImplementations(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))!, class_getClassMethod(NSEvent.self, #selector(NSEvent.noButtons))!)
+        method_exchangeImplementations(class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow))!, class_getInstanceMethod(NSWindow.self, #selector(NSWindow.alwaysKey))!)
         config.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
         config.userContentController.addScriptMessageHandler(reports, contentWorld: .page, name: "check")
         let mute = "window.AudioContext = undefined; window.Audio = function () { return { play: async () => {}, pause() {} } };"
@@ -83,6 +95,7 @@ extension App {
         window.setFrameOrigin(.zero)
         web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
         window.orderBack(nil)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         DispatchQueue.main.asyncAfter(deadline: .now() + 170) { print("timed out"); exit(3) }
     }
 }

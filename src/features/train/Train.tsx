@@ -1,28 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Check, GraduationCap, X } from '@phosphor-icons/react'
+import { GraduationCap } from '@phosphor-icons/react'
 import { BoardLayout } from '../../board/BoardLayout'
 import { Panel, ProgressBar, SectionTitle, Skeleton } from '../../ui/kit'
 import { db, type PuzzleAttemptRow } from '../../db/db'
 import { localDay } from '../../i18n/format'
 import { useSettings } from '../../settings'
-import { noPuzzleReason, puzzleById, puzzlesNear, themeList, type NoPuzzleReason } from '../puzzles/puzzlesData'
+import { noPuzzleReason, puzzleById, puzzlesNear, type NoPuzzleReason } from '../puzzles/puzzlesData'
 import { mistakeSchedule } from '../puzzles/mistakeSchedule'
 import { usePuzzle } from '../puzzles/usePuzzle'
 import { StatusBlock } from '../puzzles/PuzzleCoach'
 import { NoPuzzles } from '../puzzles/NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from '../puzzles/PuzzleBoard'
 import { COMEBACK, pickNext, type Pick } from './pick'
-import { learn, motifRating, motifRows, motifsOf, placed, placement, rating, skillFrom, toNextLevel, type Skill } from './skill'
+import { learn, motifRating, motifRows, motifsOf, skillFrom, type Skill } from './skill'
 import { recordTraining } from './record'
 import { useGithub } from '../../sync/github'
 import { useRoom } from '../../ui/useRoom'
 import { PuzzleTurnBar } from '../puzzles/TurnBar'
+import { dropKept, readKept, useKept, type Progress } from '../puzzles/kept'
+import { Signed } from '../puzzles/Signed'
 
-/** Puzzles in a day's training. More can be done; this is where the day is full. */
-const DAY_GOAL = 20
-const TILES_PER_ROW = 10
 const WEAKEST_SHOWN = 8
 
 /** The lesson that teaches a motif, for the ones that have one. */
@@ -40,17 +39,21 @@ const LESSON: Record<string, string> = {
   rookEndgame: 'lucena',
 }
 
+const SLOT = 'train'
+
 const SOURCE = { near: puzzlesNear, byId: puzzleById }
 
 interface Result {
   solved: boolean
-  /** how much the rating moved; null for a puzzle seen before, which is practice */
-  delta: number | null
-  /** how much each of its tactics moved */
-  moved: Record<string, number>
-  levelUp: boolean
+  /** how much each of its skills moved; null for a puzzle seen before, which is practice */
+  moved: Record<string, number> | null
   /** when it comes back; null when it doesn't */
   back: number | null
+}
+
+interface Given {
+  pick: Pick
+  result: Result | null
 }
 
 export default function Train() {
@@ -64,12 +67,14 @@ export default function Train() {
   const [result, setResult] = useState<Result | null>(null)
   const [key, setKey] = useState(0)
   const recorded = useRef(false)
+  /** where the puzzle was left, when it is one come back to */
+  const [from, setFrom] = useState<Progress | null>(null)
 
   const read = useCallback(async () => {
     attempts.current = (await db.puzzleAttempts.orderBy('date').toArray()).filter((a) => !a.deleted)
     skill.current = skillFrom(attempts.current)
   }, [])
-  // tries made on another Mac arrived: the level and the day count them, the puzzle on the board stays
+  // tries made on another Mac arrived: the skills count them, the puzzle on the board stays
   const pulled = useGithub((s) => s.pulled)
   const [, redraw] = useState(0)
   useEffect(() => {
@@ -79,16 +84,27 @@ export default function Train() {
   const next = useCallback(async () => {
     if (!skill.current) await read()
     const p = await pickNext(skill.current!, attempts.current, SOURCE)
+    if (!p) dropKept(SLOT)
     setEmpty(p ? null : await noPuzzleReason())
     recorded.current = false
+    setFrom(null)
     setResult(null)
     setPick(p)
     setKey((k) => k + 1)
   }, [read])
 
+  // one puzzle at a time: the one on the board stays until the next is asked for
   useEffect(() => {
-    void next()
-  }, [next])
+    const kept = readKept<Given>(SLOT)
+    if (!kept) return void next()
+    void read().then(() => {
+      recorded.current = !!kept.result
+      setFrom(kept.progress)
+      setResult(kept.result)
+      setPick(kept.pick)
+      setKey((k) => k + 1)
+    })
+  }, [next, read])
 
   const puzzle = pick?.puzzle ?? null
   /** The first try decides: a miss counts when it happens, whatever is found afterwards; the solution asked for is one too. */
@@ -99,7 +115,7 @@ export default function Train() {
     const fresh = !attempts.current.some((a) => a.puzzleId === puzzle.id)
     const now = Date.now()
     const motifs = motifsOf(puzzle.themes)
-    const was = { rating: rating(s), level: s.level, motifs: motifs.map((m) => motifRating(s, m)) }
+    const was = motifs.map((m) => motifRating(s, m))
     if (fresh) learn(s, puzzle.rating, motifs, solved, now)
     const row = recordTraining(puzzle, { solved, motifs, theme: pick?.motif, date: now, skill: fresh ? s : null })
     attempts.current.push(row)
@@ -108,16 +124,15 @@ export default function Train() {
     const plan = missed < 0 ? null : mistakeSchedule(mine.slice(missed), now, 'train', COMEBACK)
     setResult({
       solved,
-      delta: fresh ? rating(s) - was.rating : null,
-      moved: fresh ? Object.fromEntries(motifs.map((m, i) => [m, motifRating(s, m) - was.motifs[i]])) : {},
-      levelUp: was.level > 0 && s.level > was.level,
+      moved: fresh ? Object.fromEntries(motifs.map((m, i) => [m, motifRating(s, m) - was[i]])) : null,
       back: plan && plan.status !== 'mastered' ? plan.due : null,
     })
   }
 
-  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: record })
+  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: record, from })
+  useKept<Given>(SLOT, pick && { pick, result }, pz)
   const done = pz.status === 'solved' || pz.status === 'failed'
-  // on a page too short for all of it: the tactics go first, then the day, and only a very long solution asks for more
+  // on a page too short for all of it: the list of tactics goes first, and only a very long solution asks for more
   const panel = useRoom<HTMLElement>()
 
   if (empty)
@@ -132,36 +147,27 @@ export default function Train() {
 
   const s = skill.current
   const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
-  const today = attempts.current.filter((a) => a.mode === 'train' && localDay(a.date) === localDay())
   const lesson = pick?.puzzle.themes.map((th) => [th, LESSON[th]] as const).find(([, id]) => id)
+  // each skill the puzzle asks for, with the player's rating and what this try did to it
+  const skills = s && puzzle ? motifsOf(puzzle.themes).map((m) => ({ name: t(`themes.${m}`), rating: motifRating(s, m), moved: result?.moved?.[m] ?? null })) : []
   const firstMiss = puzzle && attempts.current.find((a) => a.puzzleId === puzzle.id && !a.solved)
 
   return (
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
-      turn={<PuzzleTurnBar pz={pz} onNext={() => void next()} points={result?.delta} />}
+      turn={<PuzzleTurnBar pz={pz} onNext={() => void next()} skills={result ? skills : undefined} />}
       side={
         <Panel ref={panel} className="flex flex-col overflow-y-auto">
-          <div className="border-b border-line p-4">
-            {s && <Level skill={s} result={result} />}
-          </div>
-          <Today rows={today} waiting={!result} />
+          <Skills skills={skills} result={result} />
           <StatusBlock pz={pz} />
 
-          {/* what was asked is said afterwards: naming the tactic first would give it away */}
           {puzzle && pick && done && (
-            <div className="space-y-1 px-4 pb-4 text-ui text-fg-2" data-testid="why" data-drop={-1}>
-              <p className="font-semibold text-fg">
-                {pick.why === 'again' && firstMiss
-                  ? t('train.again', { date: date.format(firstMiss.date) })
-                  : t(pick.why === 'weak' ? 'train.weak' : 'train.measure', { motif: pick.motif ? t(`themes.${pick.motif}`) : themeList(puzzle.themes, t, 1) })}
+            <div className="tabular space-y-0.5 px-4 pb-4 text-sm text-fg-3" data-testid="why" data-drop={-1}>
+              {pick.why === 'again' && firstMiss && <p className="text-ui font-semibold text-fg">{t('train.again', { date: date.format(firstMiss.date) })}</p>}
+              <p>
+                {t('puzzles.puzzleRating', { rating: puzzle.rating })} · {t('train.chance', { pct: Math.round(pick.chance * 100) })}
               </p>
-              <p className="tabular text-sm text-fg-3">
-                {t('puzzles.puzzleRating', { rating: puzzle.rating })} · {t('train.chance', { pct: Math.round(pick.chance * 100) })} · {themeList(motifsOf(puzzle.themes), t, 4)}
-              </p>
-              {result?.back != null && (
-                <p className="text-sm text-fg-3">{localDay(result.back) === localDay() ? t('train.backToday') : t('train.backOn', { date: date.format(result.back) })}</p>
-              )}
+              {result?.back != null && <p>{localDay(result.back) === localDay() ? t('train.backToday') : t('train.backOn', { date: date.format(result.back) })}</p>}
             </div>
           )}
 
@@ -170,6 +176,7 @@ export default function Train() {
             onNext={() => void next()}
             onRetry={() => {
               // practice: the first try is already counted
+              setFrom(null)
               setPick((p) => p && { ...p, puzzle: { ...p.puzzle } })
               setKey((k) => k + 1)
             }}
@@ -181,82 +188,61 @@ export default function Train() {
               </Link>
             )}
           </PuzzleActions>
-          {s && <Tactics skill={s} moved={result?.moved} />}
+          {s && <Tactics skill={s} />}
         </Panel>
       }
     />
   )
 }
 
-function Level({ skill, result }: { skill: Skill; result: Result | null }) {
-  const { t } = useTranslation()
-  const known = placed(skill)
-  const delta = result?.delta
-  const share = known ? toNextLevel(skill) : placement(skill)
-  return (
-    <>
-      <div className="flex items-baseline gap-2">
-        <h1 className={known ? 'tabular text-2xl font-extrabold' : 'text-lg font-extrabold'}>
-          <span key={skill.level} className={result?.levelUp ? 'pop inline-block text-accent' : undefined}>
-            {known ? t('train.level', { level: skill.level }) : t('train.finding')}
-          </span>
-        </h1>
-        {known && (
-          <span className="tabular ml-auto rounded-md bg-panel-2 px-2.5 py-1 font-bold">
-            {rating(skill)}
-            {delta != null && (
-              <span className={`ml-1.5 ${delta >= 0 ? 'text-win-text' : 'text-loss-text'}`}>
-                {delta >= 0 ? '+' : '−'}
-                {Math.abs(delta)}
-              </span>
-            )}
-          </span>
-        )}
-      </div>
-      <div data-drop={-2}>
-        <ProgressBar value={share} className="mt-3" label={known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : t('train.finding')} />
-        <p className="tabular mt-1.5 text-sm text-fg-3" role="status">
-          {result?.levelUp ? t('train.levelUp', { level: skill.level }) : known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : `${Math.round(share * 100)}%`}
-        </p>
-      </div>
-    </>
-  )
+interface SkillShown {
+  name: string
+  rating: number
+  /** points won or lost on this puzzle; null when it doesn't count */
+  moved: number | null
 }
 
 /**
- * The day's puzzles as squares: solved, missed, the one on the board and the ones to go. Always the same two rows:
- * past the goal the oldest row gives way, and the count beside the title keeps the total.
+ * What the puzzle on the board tests, with the player's rating on each skill and what this try did to it. Naming a
+ * tactic gives the move away, so until the first try has counted there is only how many there are.
  */
-function Today({ rows, waiting }: { rows: PuzzleAttemptRow[]; waiting: boolean }) {
+function Skills({ skills, result }: { skills: SkillShown[]; result: Result | null }) {
   const { t } = useTranslation()
-  const past = Math.max(0, Math.ceil((rows.length + (waiting ? 1 : 0) - DAY_GOAL) / TILES_PER_ROW)) * TILES_PER_ROW
   return (
-    <div className="border-b border-line p-4" data-drop={0}>
-      <div className="mb-2 flex items-baseline justify-between">
-        <SectionTitle>{t('train.today')}</SectionTitle>
-        <span className="tabular text-sm text-fg-3" data-testid="today">
-          {rows.length} / {DAY_GOAL}
-        </span>
+    <div className="border-b border-line p-4 in-data-tight:py-2" data-testid="skills">
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="text-lg font-extrabold">{t('train.skills')}</h1>
+        {/* points lost can stand over a right answer found later: say what they are for */}
+        {!(result?.moved && result.solved) && (
+          <span className="text-right text-sm text-fg-3">{t(!result ? 'train.skillsHidden' : result.moved ? 'train.skillsFirst' : 'train.skillsSame')}</span>
+        )}
       </div>
-      <ol className="grid grid-cols-10 gap-1.5">
-        {Array.from({ length: DAY_GOAL }, (_, n) => {
-          const i = past + n
-          const a = rows[i]
-          const here = waiting && i === rows.length
-          const look = a ? (a.solved ? 'bg-accent text-black' : 'bg-danger text-white') : here ? 'bg-raise-2 ring-2 ring-accent' : 'bg-raise'
-          return (
-            <li key={i} className={`grid aspect-square place-items-center rounded-md ${look}`} aria-current={here ? 'step' : undefined}>
-              {a && (a.solved ? <Check size={16} weight="bold" role="img" aria-label={t('puzzles.solved')} /> : <X size={16} weight="bold" role="img" aria-label={t('puzzles.failed')} />)}
+      <ul className="mt-1 in-data-tight:mt-0 in-data-tight:flex in-data-tight:flex-wrap in-data-tight:gap-x-5">
+        {skills.map(({ name, rating, moved }, i) =>
+          result ? (
+            <li key={i} className="flex h-10 items-center gap-3 in-data-tight:h-7 in-data-tight:gap-1.5">
+              <span className="min-w-0 flex-1 truncate text-lg font-bold in-data-tight:flex-none in-data-tight:text-ui">{name}</span>
+              <span className="tabular text-xl font-extrabold in-data-tight:text-ui">{rating}</span>
+              {moved !== null && (
+                <span className={`pop tabular min-w-14 rounded-md px-2 py-0.5 text-center text-lg font-extrabold in-data-tight:min-w-0 in-data-tight:px-1 in-data-tight:py-0 in-data-tight:text-ui ${moved < 0 ? 'bg-danger-strong text-white' : 'bg-accent text-black'}`}>
+                  <Signed n={moved} />
+                </span>
+              )}
             </li>
-          )
-        })}
-      </ol>
+          ) : (
+            <li key={i} className="flex h-10 items-center justify-between" aria-hidden>
+              <span className="h-4 rounded-md bg-raise" style={{ width: `${46 - (i % 3) * 9}%` }} />
+              <span className="h-4 w-20 rounded-md bg-raise" />
+            </li>
+          ),
+        )}
+      </ul>
     </div>
   )
 }
 
-/** The weakest tactics, as many as the page has room for, and what this puzzle did to them. */
-function Tactics({ skill, moved }: { skill: Skill; moved?: Record<string, number> }) {
+/** The weakest tactics, as many as the page has room for. */
+function Tactics({ skill }: { skill: Skill }) {
   const { t } = useTranslation()
   const rows = motifRows(skill).slice(0, WEAKEST_SHOWN)
   return (
@@ -271,13 +257,6 @@ function Tactics({ skill, moved }: { skill: Skill; moved?: Record<string, number
             <li key={r.motif} data-drop={i ? i + 1 : undefined}>
               <div className="flex items-baseline gap-2 text-ui">
                 <span className="min-w-0 flex-1 truncate font-semibold">{t(`themes.${r.motif}`)}</span>
-                {/* only points this puzzle moved are signed: the distance to the player's level is the bar's to tell */}
-                {!!moved?.[r.motif] && (
-                  <span className={`tabular text-sm font-semibold ${moved[r.motif] > 0 ? 'text-win-text' : 'text-loss-text'}`}>
-                    {moved[r.motif] > 0 ? '+' : '−'}
-                    {Math.abs(moved[r.motif])}
-                  </span>
-                )}
                 <span className="tabular text-fg-2">{r.rating}</span>
               </div>
               <ProgressBar value={Math.min(600, Math.max(0, r.gap + 300))} max={600} className="mt-1" />

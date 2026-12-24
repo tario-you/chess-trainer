@@ -19,7 +19,7 @@
     const had = (await rows('puzzleAttempts')).length
     hint().click()
     await until('the try to be saved here', async () => (await rows('puzzleAttempts')).length === had + 1, 5000)
-    await until('the day to count them all', () => document.querySelector('[data-testid=today]').innerText.startsWith(`${had + 1} `), 3000)
+    await until('the skills to show it', () => /−\d/.test(document.querySelector('[data-testid=skills]').innerText), 3000)
     const head = kept().head
     const since = Date.now()
     await log(`one try made, GitHub at ${head?.slice(0, 7) ?? 'nothing yet'}`)
