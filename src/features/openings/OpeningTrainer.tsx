@@ -11,7 +11,8 @@ import { START_FEN } from '../../chess/util'
 import { uciArrow } from '../../board/shapes'
 import { usePuzzle, type PuzzleLine } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
-import { TrainerBoard, TrainerNav } from '../puzzles/PuzzleBoard'
+import { TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
+import { PuzzleCoach } from '../puzzles/PuzzleCoach'
 
 export default function OpeningTrainer() {
   const { color = 'w' } = useParams()
@@ -60,6 +61,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   const line: PuzzleLine | null = useMemo(() => (card ? { fen: card.fen, moves: [card.uci], lead: leadTo(card) } : null), [card, shown])
   const pz = usePuzzle(line, {
     setupMove: false,
+    answerWrong: true,
     // only the repertoire move is right, even when another one mates
     mateCounts: false,
     onDone: (solved) => {
@@ -76,8 +78,9 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   /** 'wrong': the right move is shown and has to be played; 'fixed': it was, Next is open. */
   const result = !card ? null : pz.status === 'solved' ? 'right' : pz.status === 'failed' ? 'fixed' : pz.failed ? 'wrong' : null
   const done = result === 'right' || result === 'fixed'
-  /** a wrong move on show, before the position snaps back */
-  const flashing = pz.status === 'wrong'
+  /** a wrong move on show with its answer, before it is taken back */
+  const flashing = pz.status === 'wrong' || pz.status === 'refuted'
+  const marks = usePuzzleMarks(pz)
 
   const next = async () => {
     if (!queue) return
@@ -96,7 +99,8 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
     if (!card || result !== 'wrong' || flashing) return undefined
     return [uciArrow(card.uci, 'green')]
   }, [card, result, flashing])
-  const canMove = card && pz.status === 'playing'
+  const canMove = card && pz.canMove
+  useEnter(pz.status === 'refuted' ? pz.tryAgain : done ? () => void next() : undefined)
   // before the first card the board waits on the starting position
 
   return (
@@ -109,9 +113,11 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
           orientation={side}
           lastMove={shown ? pz.lastMove : null}
           highlights={pz.highlights}
-          shapes={pz.atLive ? shapes : undefined}
+          mark={marks.mark}
+          shapes={pz.atLive ? (marks.shapes ?? shapes) : undefined}
           movable={canMove ? side : 'none'}
           onMove={pz.onMove}
+          onPress={pz.status === 'refuted' ? pz.tryAgain : undefined}
         />
       }
       side={
@@ -141,7 +147,8 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
             {card && !result && <p className="text-lg font-bold">{t('openings.yourMove')}</p>}
             <div role="status">
               {card && result === 'right' && <TrainerStatus size="md" tone="right" title={t('openings.rightRep')} />}
-              {card && (result === 'wrong' || result === 'fixed') && (
+              {card && flashing && <PuzzleCoach pz={pz} />}
+              {card && !flashing && (result === 'wrong' || result === 'fixed') && (
                 <TrainerStatus
                   size="md"
                   tone="wrong"
@@ -155,6 +162,11 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
             {card && line && <p className="mt-3 truncate text-sm text-fg-3">{result ? card.line : line.lead?.join(' ')}</p>}
           </div>
           {card && <TrainerNav at={pz} />}
+          {pz.status === 'refuted' && (
+            <div className="grid border-t border-line p-3">
+              <TryAgain pz={pz} />
+            </div>
+          )}
           {done && (
             <div className="border-t border-line p-3">
               <button className="btn btn-primary btn-lg w-full" onClick={() => void next()}>

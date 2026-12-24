@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { Crown, Sparkle, Check, BookOpen, Crosshair, ArrowRight } from '@phosphor-icons/react'
+import { Crown, Sparkle, Check, BookOpen, Crosshair, ArrowRight, X } from '@phosphor-icons/react'
 import { QUALITY_SYMBOL, type Quality } from '../chess/quality'
 
 export const qualityColor = (q: Quality) => `var(--q-${q})`
@@ -32,6 +32,16 @@ export function QualityIcon({ quality, size = 20, className = '' }: { quality: Q
       aria-hidden
     >
       <Glyph quality={quality} size={size * 0.6} />
+    </span>
+  )
+}
+
+/** A move judged right or wrong, on the corner of its square. */
+export function VerdictBadge({ ok, style }: { ok: boolean; style: CSSProperties }) {
+  const Icon = ok ? Check : X
+  return (
+    <span className="q-badge pop" data-verdict={ok ? 'right' : 'wrong'} style={{ ...style, background: ok ? 'var(--accent)' : 'var(--danger)' }} aria-hidden>
+      <Icon size={16} weight="bold" />
     </span>
   )
 }

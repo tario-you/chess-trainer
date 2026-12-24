@@ -5,7 +5,7 @@ import { BoardLayout } from '../../board/BoardLayout'
 import { Panel, Skeleton } from '../../ui/kit'
 import { dailyPuzzle, getPuzzleRating, nextPuzzle, noPuzzleReason, recordAttempt, themeList, triedIn, type NoPuzzleReason, type Puzzle } from './puzzlesData'
 import { usePuzzle } from './usePuzzle'
-import { StatusBlock } from './TrainerStatus'
+import { StatusBlock } from './PuzzleCoach'
 import { NoPuzzles } from './NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 
@@ -62,6 +62,7 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
   }
 
   const pz = usePuzzle(puzzle, {
+    answerWrong: true,
     onDone: async (solved) => {
       if (!puzzle || recorded.current === puzzle.id) return
       recorded.current = puzzle.id
@@ -113,7 +114,7 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
             </div>
           </div>
 
-          <StatusBlock status={pz.status} color={pz.solverColor} />
+          <StatusBlock pz={pz} />
 
           {puzzle && done && (
             <p className="tabular px-4 pb-3 text-sm text-fg-3">

@@ -11,7 +11,8 @@ import { ROLE_BY_LETTER } from '../chess/pieces'
 import type { GameEnd, Side } from '../chess/types'
 import { useSettings } from '../settings'
 import type { Quality } from '../chess/quality'
-import { QualityBadge } from './QualityIcon'
+import { QualityBadge, VerdictBadge } from './QualityIcon'
+import { BRUSHES, markedSquares } from './brushes'
 import { PieceSprite } from './PieceIcon'
 import { OutcomeMarks } from './OutcomeMarks'
 import { cornerPercent, squareCell, toSide, type BoardSide } from './geometry'
@@ -28,6 +29,8 @@ export interface BoardProps {
   onMove?: (from: string, to: string, promotion?: string) => void
   shapes?: DrawShape[]
   badge?: { square: string; quality: Quality } | null
+  /** a tick or a cross on the square of a move just judged */
+  mark?: { square: string; ok: boolean } | null
   /** extra square classes, e.g. hints or wrong-move flashes */
   highlights?: Map<string, string>
   premoves?: boolean
@@ -52,6 +55,7 @@ function BoardView({
   onMove,
   shapes,
   badge,
+  mark,
   highlights,
   premoves = false,
   outcome,
@@ -96,6 +100,10 @@ function BoardView({
     return out
   }, [shown, highlights])
 
+  // squares marked with the right button are filled under the pieces; a new position wipes them with the arrows
+  const queuedRef = useRef(queued)
+  queuedRef.current = queued
+
   const config: Config = useMemo(() => {
     const turn = chess?.turn() === 'b' ? 'black' : 'white'
     // a bare FEN has no history, and the 50-move rule needs a claim: only a position with no
@@ -118,7 +126,12 @@ function BoardView({
       },
       premovable: { enabled: queueOn },
       draggable: { enabled: true, showGhost: true },
-      drawable: { enabled: true, autoShapes: shapes ?? [] },
+      drawable: {
+        enabled: true,
+        autoShapes: shapes ?? [],
+        brushes: BRUSHES,
+        onChange: (drawn) => api.current?.set({ highlight: { custom: new Map([...(queuedRef.current ?? []), ...markedSquares(drawn)]) as Map<Key, string> } }),
+      },
     }
   }, [boardFen, orientation, movable, lastMove, settings.coords, settings.animation, settings.showDests, shapes, queued, chess, queueOn])
 
@@ -211,6 +224,7 @@ function BoardView({
 
   // Badge position as a percentage of the board
   const badgePos = useMemo(() => (badge ? cornerPercent(badge.square, side, 1.5) : null), [badge, side])
+  const markPos = useMemo(() => (mark ? cornerPercent(mark.square, side, 1.5) : null), [mark, side])
   const kings = useMemo(() => (outcome && chess ? kingSquares(chess) : null), [outcome, chess])
 
   const promoColor = chess?.turn() === 'b' ? 'b' : 'w'
@@ -220,6 +234,7 @@ function BoardView({
       {/* chessground rounds the board down to whole pixels per square: centre it so the spare pixels split on both sides */}
       <div ref={el} style={{ position: 'absolute', inset: 0 }} className="[&_cg-container]:left-1/2 [&_cg-container]:-translate-x-1/2" />
       {badge && badgePos && <QualityBadge quality={badge.quality} style={badgePos} />}
+      {mark && markPos && <VerdictBadge key={`${mark.square}${mark.ok}`} ok={mark.ok} style={markPos} />}
       {outcome && kings && <OutcomeMarks kings={kings} outcome={outcome} orientation={side} />}
       {promo && (
         <PromotionPicker

@@ -6,7 +6,7 @@ import { BoardLayout } from '../../board/BoardLayout'
 import { EmptyState, Panel, Skeleton } from '../../ui/kit'
 import { recordAttempt } from './puzzlesData'
 import { usePuzzle } from './usePuzzle'
-import { StatusBlock } from './TrainerStatus'
+import { StatusBlock } from './PuzzleCoach'
 import { PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 import { forToday, isGoodAlternative, mistakePuzzles, type ScheduledMistake } from './mistakes'
 
@@ -42,6 +42,7 @@ export default function PuzzleMistakes() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the retry counter
   const puzzle = useMemo(() => (list?.[i] ? { ...list[i] } : null), [list, i, key])
   const pz = usePuzzle(puzzle, {
+    answerWrong: true,
     // the stored answer is one engine move; another one the review would call as good is right too
     acceptAlternative: (_fen, uci) => (puzzle ? isGoodAlternative(puzzle, uci) : Promise.resolve(false)),
     onDone: (solved) => {
@@ -120,7 +121,7 @@ export default function PuzzleMistakes() {
               </p>
             </div>
           )}
-          <StatusBlock status={pz.status} color={pz.solverColor} />
+          <StatusBlock pz={pz} />
           {puzzle && (
             <p className="px-4 pb-3 text-ui text-fg-2">
               {t('puzzles.mistakeContext', { opponent: puzzle.opponent, san: puzzle.san, quality: t(`review.q.${puzzle.quality}`).toLocaleLowerCase(i18n.language) })}

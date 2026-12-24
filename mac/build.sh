@@ -9,8 +9,8 @@ rm -rf mac/build && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" mac
 cp -R dist "$app/Contents/Resources/web"
 rm -f "$app/Contents/Resources/web/sw.js" "$app/Contents/Resources/web/sw-warm.js"
 for s in 16 32 128 256 512; do
-  sips -z $s $s public/icon-512.png --out "mac/build/icon.iconset/icon_${s}x${s}.png" >/dev/null
-  [ $s = 512 ] || sips -z $((s * 2)) $((s * 2)) public/icon-512.png --out "mac/build/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s mac/icon.png --out "mac/build/icon.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) mac/icon.png --out "mac/build/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns mac/build/icon.iconset -o "$app/Contents/Resources/icon.icns"
 cat > "$app/Contents/Info.plist" <<P

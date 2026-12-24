@@ -10,7 +10,7 @@ import { useSettings } from '../../settings'
 import { noPuzzleReason, puzzleById, puzzlesNear, themeList, type NoPuzzleReason } from '../puzzles/puzzlesData'
 import { mistakeSchedule } from '../puzzles/mistakeSchedule'
 import { usePuzzle } from '../puzzles/usePuzzle'
-import { StatusBlock } from '../puzzles/TrainerStatus'
+import { StatusBlock } from '../puzzles/PuzzleCoach'
 import { NoPuzzles } from '../puzzles/NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from '../puzzles/PuzzleBoard'
 import { COMEBACK, pickNext, type Pick } from './pick'
@@ -101,7 +101,7 @@ export default function Train() {
     })
   }
 
-  const pz = usePuzzle(puzzle, { onMiss: () => record(false), onDone: (solved) => solved && record(true) })
+  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: (solved) => solved && record(true) })
   const done = pz.status === 'solved' || pz.status === 'failed'
 
   if (empty)
@@ -129,7 +129,7 @@ export default function Train() {
             {s && <Level skill={s} result={result} />}
           </div>
           <Today rows={today} waiting={!result} />
-          <StatusBlock status={pz.status} color={pz.solverColor} />
+          <StatusBlock pz={pz} />
 
           {/* what was asked is said afterwards: naming the tactic first would give it away */}
           {puzzle && pick && done && (

@@ -8,9 +8,9 @@ import { Panel, Skeleton } from '../../ui/kit'
 import { getPuzzleRating, noPuzzleReason, runPuzzle, rushPuzzle, recordAttempt, themeList, type NoPuzzleReason, type Puzzle } from './puzzlesData'
 import { streakTarget } from './streak'
 import { usePuzzle } from './usePuzzle'
-import { PuzzleStatus, StatusBlock } from './TrainerStatus'
+import { PuzzleCoach, StatusBlock } from './PuzzleCoach'
 import { NoPuzzles } from './NoPuzzles'
-import { ActionGrid, AnalyzeButton, HintButton, PuzzleBoard, RetryButton, SolutionButton, TrainerNav } from './PuzzleBoard'
+import { ActionGrid, AnalyzeButton, HintButton, PuzzleBoard, RetryButton, SolutionButton, TrainerNav, TryAgain, useEnter } from './PuzzleBoard'
 import { formatClock } from '../../board/PlayerBar'
 import { kvGet, kvSet } from '../../db/db'
 import { play } from '../../chess/sounds'
@@ -165,7 +165,8 @@ function RushRun({ mode }: { mode: string }) {
     },
   })
   // replay of a missed puzzle: nothing is recorded
-  const rv = usePuzzle(phase === 'over' ? reviewing : null)
+  const rv = usePuzzle(phase === 'over' ? reviewing : null, { answerWrong: true })
+  useEnter(rv.status === 'refuted' ? rv.tryAgain : undefined)
 
   const openReview = (p: Puzzle) => {
     setReviewing({ ...p })
@@ -240,7 +241,7 @@ function RushRun({ mode }: { mode: string }) {
                 </div>
               )}
               <div className="mt-4 min-h-[60px]">
-                <PuzzleStatus status={pz.status === 'solved' ? 'correct' : pz.status} color={pz.solverColor} />
+                <PuzzleCoach pz={pz} />
               </div>
               <div className="mt-3 flex flex-wrap gap-1">
                 {played.map((r, i) => (
@@ -257,7 +258,7 @@ function RushRun({ mode }: { mode: string }) {
 
           {phase === 'over' && reviewing && (
             <div>
-              <StatusBlock status={rv.status} color={rv.solverColor} />
+              <StatusBlock pz={rv} />
               {/* what the puzzle is gives it away, so it waits until the puzzle is over */}
               {(rv.status === 'solved' || rv.status === 'failed') && (
                 <p className="tabular px-4 pb-3 text-sm text-fg-3">
@@ -268,7 +269,8 @@ function RushRun({ mode }: { mode: string }) {
               )}
               <TrainerNav at={rv} />
               <ActionGrid>
-                <HintButton onClick={rv.hint} disabled={rv.status !== 'playing'} />
+                <TryAgain pz={rv} />
+                <HintButton onClick={rv.hint} disabled={rv.status !== 'playing' && rv.status !== 'refuted'} />
                 <SolutionButton pz={rv} />
                 <RetryButton onClick={() => openReview(reviewing)} />
                 <AnalyzeButton puzzle={reviewing} />

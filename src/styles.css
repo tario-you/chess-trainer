@@ -571,13 +571,46 @@ cg-board square.move-dest:hover {
 }
 cg-board square.hint-from,
 cg-board square.hint-to {
-  background-color: rgba(38, 194, 163, 0.45);
+  background-color: rgba(255, 170, 0, 0.7);
 }
 cg-board square.wrong {
   background-color: rgba(250, 65, 45, 0.55);
 }
 cg-board square.right {
-  background-color: rgba(129, 182, 76, 0.6);
+  background-color: rgba(255, 200, 40, 0.65);
+}
+/* squares marked with the right button: filled, under the piece, red unless a key is held */
+cg-board square.mark-red,
+.vsq.mark-red {
+  --mark: rgba(235, 70, 55, 0.8);
+}
+cg-board square.mark-yellow,
+.vsq.mark-yellow {
+  --mark: rgba(255, 170, 0, 0.8);
+}
+cg-board square.mark-blue,
+.vsq.mark-blue {
+  --mark: rgba(82, 176, 220, 0.8);
+}
+cg-board square.mark-green,
+.vsq.mark-green {
+  --mark: rgba(160, 200, 80, 0.8);
+}
+cg-board square[class*='mark-'] {
+  background: var(--mark);
+}
+.vsq[class*='mark-']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--mark);
+}
+/* chessground's own circle around a marked square */
+.cg-wrap .cg-shapes circle {
+  display: none;
+}
+.cg-wrap .cg-shapes {
+  opacity: 0.85;
 }
 .cg-wrap coords {
   font-family: var(--font-sans);
@@ -947,7 +980,7 @@ cg-board square.right {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(129, 182, 76, 0.6);
+  background: rgba(255, 200, 40, 0.65);
 }
 .vsq.wrong::before {
   background: rgba(250, 65, 45, 0.55);

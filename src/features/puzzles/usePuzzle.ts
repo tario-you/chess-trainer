@@ -6,8 +6,13 @@ import { play, playMoveSound } from '../../chess/sounds'
 import { useSettings } from '../../settings'
 import { pickPromotion } from './promotion'
 import { solverColor as setupSolver } from './puzzlesData'
+import { refute, type Refutation } from './why'
 
-export type PuzzleStatus = 'loading' | 'playing' | 'correct' | 'wrong' | 'checking' | 'solved' | 'failed'
+/** 'wrong': a wrong move is on the board and its answer is being found; 'refuted': the answer is on the board too. */
+export type PuzzleStatus = 'loading' | 'playing' | 'correct' | 'wrong' | 'refuted' | 'checking' | 'solved' | 'failed'
+
+/** How a line ended: at the first try, found after a miss or a hint, or its solution shown. */
+export type PuzzleEnd = 'solved' | 'found' | 'shown' | 'missed'
 
 /** One line to find: a puzzle, a lesson exercise or a repertoire card. */
 export interface PuzzleLine {
@@ -21,7 +26,7 @@ export interface PuzzleLine {
 }
 
 /** A position of the line and the move that led to it. */
-interface Step {
+export interface Step {
   fen: string
   move: Move | null
   last: [string, string] | null
@@ -32,6 +37,8 @@ export const SETUP_DELAY = 550
 export const REPLY_DELAY = 380
 export const SNAP_BACK_DELAY = 650
 const STOP_DELAY = 450
+/** a wrong move stands this long before it is answered, so the two read as two moves */
+const ANSWER_DELAY = 550
 const SOLUTION_STEP = 500
 
 export interface PuzzleOptions {
@@ -50,8 +57,11 @@ export interface PuzzleOptions {
   acceptAlternative?: (fen: string, uci: string) => Promise<boolean>
   /** false: the arrow keys belong to another board on the screen */
   keys?: boolean
+  /** a wrong move stays, and the opponent's best answer to it is played out; without it the move snaps back */
+  answerWrong?: boolean
 }
 
+const NO_STEPS: Step[] = []
 const stepOf = (m: Move): Step => ({ fen: m.after, move: m, last: [m.from, m.to] })
 
 /** The positions a line opens with: the ones its lead goes through, then its own start. */
@@ -81,15 +91,20 @@ export function playOn(steps: Step[], moves: string[]): Step[] {
 
 /**
  * Drives one line: plays the opponent's setup move, validates the solver's
- * moves (any mate on the final move counts, unless `mateCounts` is false), replies automatically and
- * snaps a wrong move back. The arrow keys walk through the moves at any time: what has been played while
+ * moves (any mate on the final move counts, unless `mateCounts` is false) and replies automatically. A wrong
+ * move is answered as the opponent would, or snaps back. The arrow keys walk through the moves at any time: what has been played while
  * the line runs, the whole solution once it is over.
  */
 export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   /** every position so far, the newest last; the whole line once it is over */
   const [steps, setSteps] = useState<Step[]>([])
-  /** the solver's move while it is checked or shown as wrong; it comes after `steps[after]` */
-  const [trial, setTrial] = useState<{ step: Step; after: number } | null>(null)
+  /** the solver's move while it is checked or shown as wrong, and the answer to it; they come after `steps[after]` */
+  const [trial, setTrial] = useState<{ steps: Step[]; after: number } | null>(null)
+  /** what the opponent does about the wrong move on the board */
+  const [answer, setAnswer] = useState<Refutation | null>(null)
+  /** wrong moves so far */
+  const [misses, setMisses] = useState(0)
+  const [end, setEnd] = useState<PuzzleEnd | null>(null)
   /** the position browsed to; null follows the newest */
   const [view, setView] = useState<number | null>(null)
   const [status, setStatus] = useState<PuzzleStatus>('loading')
@@ -104,7 +119,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   const optsRef = useRef(opts)
   optsRef.current = opts
   const timers = useRef<number[]>([])
-  /** bumped to drop an alternative-move check still running */
+  /** bumped to drop an engine's check or answer still on its way */
   const checkId = useRef(0)
   const setup = opts.setupMove !== false
 
@@ -140,6 +155,9 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     base.current = opening.length - 1
     show(opening)
     setTrial(null)
+    setAnswer(null)
+    setMisses(0)
+    setEnd(null)
     setView(null)
     setOwner(puzzle)
     setFailed(false)
@@ -159,9 +177,10 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   /** The solver's colour: the side to move once the setup move (if any) is played. */
   const solverColor: 'w' | 'b' = puzzle ? (setup ? setupSolver(puzzle) : fenTurn(puzzle.fen)) : 'w'
 
-  const finish = useCallback((solved: boolean) => {
-    setStatus(solved ? 'solved' : 'failed')
-    optsRef.current.onDone?.(solved)
+  const finish = useCallback((how: PuzzleEnd) => {
+    setEnd(how)
+    setStatus(how === 'solved' ? 'solved' : 'failed')
+    optsRef.current.onDone?.(how === 'solved')
   }, [])
 
   const miss = useCallback(() => {
@@ -171,7 +190,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
 
   const onMove = useCallback(
     (from: string, to: string, promotion?: string) => {
-      if (!puzzle || (status !== 'playing' && status !== 'correct' && status !== 'wrong')) return
+      if (!puzzle || (status !== 'playing' && status !== 'correct' && status !== 'refuted')) return
       const after = live.current.length - 1
       const at = after - base.current
       const { fen } = live.current[after]
@@ -182,6 +201,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
       const uci = uciOf(m)
       const isLast = at === puzzle.moves.length - 1
       setView(null)
+      setAnswer(null)
 
       const accept = () => {
         playMoveSound(m)
@@ -189,9 +209,8 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
         setHighlights(new Map([[m.to, 'right']]))
         show([...live.current, stepOf(m)])
         if (isLast) {
-          // a line finished after a miss reads as failed, so it gets no success chime
-          if (!failed) play('correct')
-          finish(!failed)
+          play('correct')
+          finish(failed ? 'found' : 'solved')
           return
         }
         setStatus('correct')
@@ -205,18 +224,39 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
       const reject = () => {
         play('wrong')
         setHighlights(new Map([[m.to, 'wrong']]))
-        setTrial({ step: stepOf(m), after })
+        setTrial({ steps: [stepOf(m)], after })
         setStatus('wrong')
+        setMisses((n) => n + 1)
         if (!failed) {
           miss()
           if (optsRef.current.stopOnWrong) {
             later(() => {
               // the wrong move stays on the board; the keys go from it into the solution
               show(playOn(live.current, puzzle.moves.slice(at)))
-              finish(false)
+              finish('missed')
             }, STOP_DELAY)
             return
           }
+        }
+        if (optsRef.current.answerWrong) {
+          const id = ++checkId.current
+          const since = performance.now()
+          // no engine, no answer: the move is still wrong and the solver can go on
+          void refute(fen, uci)
+            .catch(() => null)
+            .then((found) => {
+              if (id !== checkId.current) return
+              later(() => {
+                const { reply } = found ?? {}
+                if (reply) {
+                  playMoveSound(reply)
+                  setTrial({ steps: [stepOf(m), stepOf(reply)], after })
+                }
+                setAnswer(found)
+                setStatus('refuted')
+              }, Math.max(0, ANSWER_DELAY - (performance.now() - since)))
+            })
+          return
         }
         // snap back so the solver can keep trying
         later(() => {
@@ -232,7 +272,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
       if (!isLast || !alt) return reject()
       // show the move while it is checked; the board stays locked until the answer
       const id = ++checkId.current
-      setTrial({ step: stepOf(m), after })
+      setTrial({ steps: [stepOf(m)], after })
       setStatus('checking')
       void alt(fen, uci)
         .catch(() => false)
@@ -246,12 +286,27 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   )
 
   const hint = useCallback(() => {
-    if (!puzzle || status !== 'playing') return
+    if (!puzzle || (status !== 'playing' && status !== 'refuted')) return
     const { from } = parseUci(puzzle.moves[live.current.length - 1 - base.current])
     setView(null)
+    setTrial(null)
+    setAnswer(null)
+    setStatus('playing')
     setHighlights(new Map([[from, 'hint-from']]))
     if (!failed) miss()
   }, [puzzle, status, failed, miss])
+
+  /** Takes a wrong move back, its answer with it. */
+  const tryAgain = useCallback(() => {
+    if (status !== 'refuted' && !(status === 'wrong' && optsRef.current.answerWrong)) return
+    clearTimers()
+    checkId.current++
+    setTrial(null)
+    setAnswer(null)
+    setView(null)
+    setHighlights(undefined)
+    setStatus('playing')
+  }, [status])
 
   /** Plays out the rest of the solution move by move; an arrow key takes over from it. */
   const showSolution = useCallback(() => {
@@ -265,9 +320,10 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     const whole = playOn(live.current, puzzle.moves.slice(from - base.current))
     show(whole)
     setTrial(null)
+    setAnswer(null)
     setHighlights(undefined)
     setView(from)
-    if (status !== 'solved' && status !== 'failed') finish(false)
+    if (status !== 'solved' && status !== 'failed') finish('shown')
     whole.slice(from + 1).forEach((s, i) =>
       later(() => {
         if (s.move) playMoveSound(s.move)
@@ -278,9 +334,12 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
 
   const over = status === 'solved' || status === 'failed'
   const newest = steps.length - 1
+  // while the line runs, a wrong move and its answer follow the last right one; once it is over the solution does
+  const list = trial && !over ? [...steps.slice(0, trial.after + 1), ...trial.steps] : steps
+  const last = list.length - 1
   const onTrial = view === null && trial !== null
-  const ply = onTrial ? trial.after + 1 : (view ?? newest)
-  const total = trial ? Math.max(newest, trial.after + 1) : newest
+  const ply = onTrial ? trial.after + trial.steps.length : (view ?? last)
+  const total = Math.max(last, ply)
 
   /** Shows the position after `to` moves. */
   const goto = (to: number) => {
@@ -288,9 +347,10 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     // the solution stops playing itself out once the solver takes over
     if (over) clearTimers()
     if (trial && !over) {
-      // past the last position there is only the move being judged
-      if (to > trial.after) return setView(null)
-      return setView(Math.max(0, to))
+      const at = Math.max(0, Math.min(last, to))
+      const { move } = list[at]
+      if (move && at === ply + 1) playMoveSound(move)
+      return setView(at === last ? null : at)
     }
     // on from a wrong move is the right one in its place, not the one after it
     const at = Math.max(0, Math.min(newest, onTrial && to === ply + 1 ? ply : to))
@@ -303,12 +363,59 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   }
   useBoardKeys({ ply, total, goto, enabled: opts.keys !== false && !!puzzle })
 
-  const actions = { solverColor, onMove, hint, showSolution, goto }
+  const actions = { solverColor, onMove, hint, showSolution, goto, tryAgain }
   if (!puzzle || owner !== puzzle)
-    return { fen: puzzle?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1', lastMove: null, status: 'loading' as PuzzleStatus, highlights: undefined, failed: false, ply: 0, total: 0, atLive: true, ...actions }
-  const shown = onTrial ? trial.step : steps[ply]
-  const atLive = onTrial || ply === newest
-  return { fen: shown.fen, lastMove: shown.last, status, highlights: atLive && !(trial && !onTrial) ? highlights : undefined, failed, ply, total, atLive, ...actions }
+    return {
+      fen: puzzle?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1',
+      lastMove: null,
+      status: 'loading' as PuzzleStatus,
+      highlights: undefined,
+      mark: null,
+      failed: false,
+      ply: 0,
+      total: 0,
+      atLive: true,
+      canMove: false,
+      steps: NO_STEPS,
+      base: 0,
+      trial: null,
+      answer: null,
+      misses: 0,
+      end: null,
+      ...actions,
+    }
+  const shown = onTrial ? trial.steps[trial.steps.length - 1] : list[ply]
+  /** the newest position: where moves are made, or the wrong move and its answer */
+  const atLive = onTrial || ply === last
+  // a verdict on the move that led here: the wrong move, or the right one of the solver's
+  const tried = trial?.steps[0] ?? null
+  const wrong = !!tried && status !== 'checking' && shown === tried
+  const mine = !!shown.move && shown.move.color === solverColor && ply > base.current
+  const mark = wrong ? { square: tried.last![1], ok: false } : !tried && mine ? { square: shown.last![1], ok: true } : null
+  return {
+    fen: shown.fen,
+    lastMove: shown.last,
+    status,
+    // the wrong move stays red under its answer; a hint belongs to the position it was asked in
+    highlights: tried && (wrong || (onTrial && status === 'refuted')) ? highlights : !tried && atLive ? highlights : undefined,
+    /** a tick or a cross on the square of the move shown */
+    mark,
+    failed,
+    ply,
+    total,
+    atLive,
+    /** the solver may move from the position shown */
+    canMove: (atLive && (status === 'playing' || status === 'correct')) || (status === 'refuted' && ply === trial?.after),
+    /** the line's positions, the lead's before `base` */
+    steps,
+    base: base.current,
+    /** the wrong move on the board and, once found, the opponent's answer */
+    trial: trial?.steps ?? null,
+    answer,
+    misses,
+    end,
+    ...actions,
+  }
 }
 
 export type PuzzleState = ReturnType<typeof usePuzzle>

@@ -97,7 +97,7 @@ export default defineConfig({
       registerType: 'prompt',
       // registered from main.tsx only on the web; the Android app ships its assets in the APK
       injectRegister: null,
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon-192.png'],
       manifest: {
         // a stable identity, so a future change of start_url doesn't install a second app
         id: './',
@@ -112,7 +112,6 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },

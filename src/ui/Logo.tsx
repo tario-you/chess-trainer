@@ -1,13 +1,4 @@
-import { PieceIcon } from '../board/PieceIcon'
-
+/** The app's mark: the same knight as its icon. */
 export function Logo({ size = 32 }: { size?: number }) {
-  return (
-    <span
-      className="inline-grid shrink-0 place-items-center rounded-[22%] bg-accent shadow-[0_2px_0_0_var(--accent-lo)]"
-      style={{ width: size, height: size }}
-      aria-hidden
-    >
-      <PieceIcon piece="n" color="w" size={size * 0.82} />
-    </span>
-  )
+  return <img src={`${import.meta.env.BASE_URL}icon-192.png`} width={size} height={size} alt="" className="shrink-0" />
 }

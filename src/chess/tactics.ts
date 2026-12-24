@@ -118,6 +118,67 @@ export function pinAfter(fen: string, uci: string): { pinned: Target; behind: Ta
   return null
 }
 
+/**
+ * After `uci`, the moved bishop, rook or queen attacks a piece that has to move, with a lesser one behind it on
+ * the same line: the first steps aside and the second is taken.
+ */
+export function skewerAfter(fen: string, uci: string): { front: Target; behind: Target } | null {
+  const c = new Chess(fen)
+  const mover = c.turn()
+  const move = playUci(c, uci)
+  if (!move) return null
+  const slider = c.get(move.to)!.type
+  if (!['b', 'r', 'q'].includes(slider) || canBeWon(c, move.to)) return null
+  const worth = (p: PieceSymbol) => (p === 'k' ? 100 : PIECE_VALUE[p])
+  const dirs = [...(slider !== 'b' ? ROOK_DIRS : []), ...(slider !== 'r' ? BISHOP_DIRS : [])]
+  for (const [df, dr] of dirs) {
+    let front: Target | null = null
+    for (let sq = step(move.to, df, dr); sq; sq = step(sq, df, dr)) {
+      const p = c.get(sq)
+      if (!p) continue
+      if (p.color === mover) break
+      if (!front) {
+        if (p.type !== 'k' && worth(p.type) <= worth(slider)) break
+        front = { piece: p.type, square: sq }
+        continue
+      }
+      if (p.type !== 'p' && p.type !== 'k' && worth(p.type) <= worth(front.piece) && (c.attackers(sq, p.color).filter((a) => a !== front!.square).length === 0 || worth(p.type) > worth(slider)))
+        return { front, behind: { piece: p.type, square: sq } }
+      break
+    }
+  }
+  return null
+}
+
+/** After `uci`, a bishop, rook or queen that did not move attacks something worthwhile through the square just left. */
+export function discoveredAfter(fen: string, uci: string): { slider: Target; target: Target } | null {
+  const before = new Chess(fen)
+  const mover = before.turn()
+  const c = new Chess(fen)
+  const move = playUci(c, uci)
+  if (!move) return null
+  let best: { slider: Target; target: Target } | null = null
+  const worth = (p: PieceSymbol) => (p === 'k' ? 100 : PIECE_VALUE[p])
+  for (const t of piecesOf(c, other(mover))) {
+    if (t.piece === 'p') continue
+    const was = before.attackers(t.square, mover)
+    for (const from of c.attackers(t.square, mover)) {
+      const type = c.get(from)!.type
+      if (from === move.to || was.includes(from) || !['b', 'r', 'q'].includes(type)) continue
+      if (t.piece !== 'k' && worth(t.piece) <= worth(type) && c.attackers(t.square, other(mover)).length) continue
+      if (!best || worth(t.piece) > worth(best.target.piece)) best = { slider: { piece: type, square: from }, target: t }
+    }
+  }
+  return best
+}
+
+/** The mated side's king is on its first rank and a rook or queen gives the mate along it. */
+export function isBackRankMate(c: Chess, checker: Target): boolean {
+  const rank = c.turn() === 'w' ? '1' : '8'
+  const king = piecesOf(c, c.turn()).find((p) => p.piece === 'k')!
+  return ['r', 'q'].includes(checker.piece) && king.square[1] === rank && checker.square[1] === rank
+}
+
 /** Playing `line` from `fen` ends in mate by a rook or queen on the mated king's first rank. */
 export function backRankMate(fen: string, line: string[]): boolean {
   const c = new Chess(fen)

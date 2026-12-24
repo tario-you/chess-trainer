@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowCounterClockwise, ArrowRight, Eye, Lightbulb, MagnifyingGlass } from '@phosphor-icons/react'
 import { Board, type BoardProps } from '../../board/Board'
+import { uciArrow } from '../../board/shapes'
 import { uciLineToSan } from '../../chess/util'
 import { MoveNav } from '../analysis/MoveNav'
 import { solverColor, type Puzzle } from './puzzlesData'
@@ -12,13 +13,31 @@ import { overlayOpen } from '../../ui/kit'
 /** Where a trainer's board stands among its moves. */
 type Browse = Pick<PuzzleState, 'ply' | 'total' | 'atLive' | 'goto'>
 
-/** A trainer's board. While `running`, a press on a position browsed back to returns to the newest, where moves are made. */
-export function TrainerBoard({ at, running, ...board }: { at: Browse; running: boolean } & BoardProps) {
+/**
+ * A trainer's board. While `running`, a press on a position browsed back to returns to the newest, where moves are
+ * made; `onPress` takes the press instead (a wrong move is taken back by it), before the board sees it.
+ */
+export function TrainerBoard({ at, running, onPress, ...board }: { at: Browse; running: boolean; onPress?: () => void } & BoardProps) {
+  const press = () => {
+    if (onPress) onPress()
+    else if (running && !at.atLive) at.goto(at.total)
+  }
   return (
-    <div onPointerDown={(e) => running && !at.atLive && e.button === 0 && at.goto(at.total)}>
+    <div onPointerDown={(e) => e.button === 0 && press()}>
       <Board {...board} movable={at.atLive ? board.movable : 'none'} />
     </div>
   )
+}
+
+/** What a puzzle's board shows beyond the position: the verdict on the move, and the opponent's answer as an arrow. */
+export function usePuzzleMarks(pz: PuzzleState) {
+  const { square, ok } = pz.mark ?? {}
+  const reply = pz.status === 'refuted' && pz.atLive ? pz.answer?.reply : null
+  const uci = reply && reply.from + reply.to
+  return {
+    mark: useMemo(() => (square ? { square, ok: !!ok } : null), [square, ok]),
+    shapes: useMemo(() => (uci ? [uciArrow(uci, 'red')] : undefined), [uci]),
+  }
 }
 
 /** The move bar of a trainer: the arrow keys as buttons. */
@@ -27,6 +46,7 @@ export const TrainerNav = ({ at }: { at: Browse }) => <MoveNav ply={at.ply} tota
 /** The board of a running puzzle, from the solver's side; give it a `key` to start it afresh. */
 export function PuzzleBoard({ pz, locked = false }: { pz: PuzzleState; locked?: boolean }) {
   const side = pz.solverColor
+  const marks = usePuzzleMarks(pz)
   return (
     <TrainerBoard
       at={pz}
@@ -35,8 +55,10 @@ export function PuzzleBoard({ pz, locked = false }: { pz: PuzzleState; locked?: 
       orientation={side}
       lastMove={pz.lastMove}
       highlights={pz.highlights}
-      movable={!locked && (pz.status === 'playing' || pz.status === 'correct') ? side : 'none'}
+      {...marks}
+      movable={!locked && pz.canMove ? side : 'none'}
       onMove={pz.onMove}
+      onPress={!locked && pz.status === 'refuted' ? pz.tryAgain : undefined}
     />
   )
 }
@@ -97,9 +119,35 @@ export function AnalyzeButton({ puzzle }: { puzzle: Puzzle | null }) {
   )
 }
 
+/** Enter or Space does the panel's main thing, unless it is pressing a button or a link. */
+export function useEnter(act: (() => void) | undefined) {
+  const ref = useRef(act)
+  ref.current = act
+  useEffect(() => {
+    const go = (e: KeyboardEvent) => {
+      if (!ref.current || overlayOpen() || (e.key !== 'Enter' && e.key !== ' ') || e.repeat || (e.target as HTMLElement).closest('button, a, input, select')) return
+      e.preventDefault()
+      ref.current()
+    }
+    window.addEventListener('keydown', go)
+    return () => window.removeEventListener('keydown', go)
+  }, [])
+}
+
+/** Takes the wrong move and its answer back; there only once the answer is on the board. */
+export function TryAgain({ pz }: { pz: PuzzleState }) {
+  const { t } = useTranslation()
+  if (pz.status !== 'refuted') return null
+  return (
+    <button className="btn btn-primary col-span-2 btn-lg" onClick={pz.tryAgain}>
+      <ArrowCounterClockwise size={20} weight="bold" /> {t('puzzles.tryAgain')}
+    </button>
+  )
+}
+
 /**
- * The move bar, then Hint and Solution while the puzzle runs; Next (when there is one; Enter or Space
- * too), Retry and the screen's own follow-up (`children`) once it is over.
+ * The move bar, then Hint and Solution while the puzzle runs, under Try again once a wrong move was answered;
+ * Next (when there is one), Retry and the screen's own follow-up (`children`) once it is over.
  */
 export function PuzzleActions({
   pz,
@@ -117,19 +165,7 @@ export function PuzzleActions({
 }) {
   const { t } = useTranslation()
   const done = pz.status === 'solved' || pz.status === 'failed'
-  const next = useRef(onNext)
-  next.current = onNext
-  // Enter or Space goes on, unless it is pressing a button or a link
-  useEffect(() => {
-    if (!done) return
-    const go = (e: KeyboardEvent) => {
-      if (!next.current || overlayOpen() || (e.key !== 'Enter' && e.key !== ' ') || e.repeat || (e.target as HTMLElement).closest('button, a, input, select')) return
-      e.preventDefault()
-      next.current()
-    }
-    window.addEventListener('keydown', go)
-    return () => window.removeEventListener('keydown', go)
-  }, [done])
+  useEnter(done ? onNext : pz.status === 'refuted' ? pz.tryAgain : undefined)
   return (
     <>
       <TrainerNav at={pz} />
@@ -142,7 +178,8 @@ export function PuzzleActions({
           </>
         ) : (
           <>
-            <HintButton onClick={pz.hint} disabled={pz.status !== 'playing'} />
+            <TryAgain pz={pz} />
+            <HintButton onClick={pz.hint} disabled={pz.status !== 'playing' && pz.status !== 'refuted'} />
             <SolutionButton pz={pz} />
           </>
         )}

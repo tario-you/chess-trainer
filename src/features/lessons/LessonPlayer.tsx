@@ -16,7 +16,8 @@ import { db, put, type LessonProgressRow } from '../../db/db'
 import { localize } from '../../i18n/content'
 import { usePuzzle, type PuzzleStatus } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
-import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton, TrainerBoard, TrainerNav } from '../puzzles/PuzzleBoard'
+import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton, TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
+import { PuzzleCoach } from '../puzzles/PuzzleCoach'
 
 type State = 'playing' | 'wrong' | 'stepDone' | 'failed' | 'thinking'
 /** An engine score below this (centipawns, for the attacker) means a held draw is really held. */
@@ -24,7 +25,7 @@ const HOLD_MARGIN = 150
 
 /** A puzzle step's progress in the lesson's terms: the reply on its way still counts as playing. */
 function puzzleState(status: PuzzleStatus): State {
-  if (status === 'wrong') return 'wrong'
+  if (status === 'wrong' || status === 'refuted') return 'wrong'
   if (status === 'solved' || status === 'failed') return 'stepDone'
   return 'playing'
 }
@@ -93,7 +94,9 @@ export default function LessonPlayer() {
   // usePuzzle plays the success sound itself, and only for a step solved without a miss, a hint or the solution.
   // Progress is how far the lesson was read, not a score: a step seen through its solution counts too,
   // as one finished after hints and any number of tries always did.
-  const pz = usePuzzle(line, { setupMove: false, onDone: saveStep })
+  const pz = usePuzzle(line, { setupMove: false, answerWrong: true, onDone: saveStep })
+  const marks = usePuzzleMarks(pz)
+  useEnter(line && pz.status === 'refuted' ? pz.tryAgain : undefined)
   const state: State = line ? puzzleState(pz.status) : practiceState
   // the practice game's moves; `fen` changes with every one of them
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the game is kept in a ref
@@ -163,8 +166,9 @@ export default function LessonPlayer() {
   }
 
   const onMove = (from: string, to: string, promotion?: string) => {
-    if (!step || state !== 'playing') return
+    if (!step) return
     if (step.kind === 'puzzle') return pz.onMove(from, to, promotion)
+    if (state !== 'playing') return
     // practice against the engine
     const m = playUci(chess.current, from + to + (promotion ?? ''))
     if (!m) return
@@ -189,10 +193,10 @@ export default function LessonPlayer() {
   const boardMove = useCallback((from: string, to: string, promotion?: string) => onMoveRef.current(from, to, promotion), [])
 
   const hint = () => {
-    if (!step || state !== 'playing') return
+    if (!step) return
     if (step.kind === 'puzzle') {
       pz.hint()
-    } else {
+    } else if (state === 'playing') {
       // a hint that arrives after the position moved on (the user played, the engine replied) is stale
       const asked = chess.current.fen()
       const mine = round.current
@@ -237,8 +241,10 @@ export default function LessonPlayer() {
           orientation={solver}
           lastMove={board.lastMove}
           highlights={board.highlights}
-          movable={state === 'playing' && !finished ? solver : 'none'}
+          {...(line ? marks : undefined)}
+          movable={(line ? pz.canMove : state === 'playing') && !finished ? solver : 'none'}
           onMove={boardMove}
+          onPress={line && !finished && pz.status === 'refuted' ? pz.tryAgain : undefined}
         />
       }
       side={
@@ -285,13 +291,16 @@ export default function LessonPlayer() {
                     {t('lessons.practice')} · {t('lessons.practiceGoal', { goal: t(`lessons.goal.${step.goal}`) })}
                   </p>
                 )}
-                <div className="mt-4 min-h-10" role="status">
-                  {state === 'wrong' && <TrainerStatus size="sm" tone="wrong" title={t('puzzles.incorrect')} />}
-                  {state === 'stepDone' && (
-                    <TrainerStatus size="sm" tone="right" title={step.kind === 'practice' ? t('lessons.success') : cleanStep ? t('lessons.wellDone') : t('lessons.stepDone')} />
-                  )}
-                  {state === 'failed' && <TrainerStatus size="sm" tone="wrong" title={t('lessons.failure')} />}
-                </div>
+                {line ? (
+                  <div className="mt-4 min-h-10">
+                    <PuzzleCoach pz={pz} idle={null} doneTitle={t('lessons.wellDone')} />
+                  </div>
+                ) : (
+                  <div className="mt-4 min-h-10" role="status">
+                    {state === 'stepDone' && <TrainerStatus size="sm" tone="right" title={t('lessons.success')} />}
+                    {state === 'failed' && <TrainerStatus size="sm" tone="wrong" title={t('lessons.failure')} />}
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -305,7 +314,8 @@ export default function LessonPlayer() {
                 </>
               ) : (
                 <>
-                  <HintButton onClick={hint} disabled={state !== 'playing'} />
+                  {line && <TryAgain pz={pz} />}
+                  <HintButton onClick={hint} disabled={state !== 'playing' && pz.status !== 'refuted'} />
                   {line ? <SolutionButton pz={pz} /> : <RetryButton onClick={() => setAttempt((a) => a + 1)}>{t('common.retry')}</RetryButton>}
                   {line && <RetryButton className="col-span-2" onClick={() => setAttempt((a) => a + 1)} />}
                 </>

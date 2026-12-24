@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { defaults as chessgroundDefaults } from '@lichess-org/chessground/state'
+import { BRUSHES as BRUSH, markedSquares } from '../../board/brushes'
 import { PieceSprite } from '../../board/PieceIcon'
 import { PromotionPicker } from '../../board/PromotionPicker'
 import { OutcomeMarks } from '../../board/OutcomeMarks'
@@ -142,7 +142,6 @@ interface Shape extends BoardShape {
 /** The brushes the user draws with. */
 const BRUSHES = ['green', 'red', 'blue', 'yellow']
 // the standard board's brushes, so drawings look the same on every board
-const BRUSH = chessgroundDefaults().drawable.brushes
 const brushOf = (name: string | undefined) => BRUSH[name ?? ''] ?? BRUSH.green
 const NO_SHAPES: BoardShape[] = []
 /** chessground's modifiers: Shift or Ctrl red, Alt or Meta blue, both yellow. */
@@ -404,6 +403,7 @@ export const VariantBoard = memo(function VariantBoard({
     () => [...given, ...shapes],
     [given, shapes],
   )
+  const marked = useMemo(() => markedSquares(drawn), [drawn])
 
   const squares = []
   for (let r = 0; r < height; r++)
@@ -421,6 +421,7 @@ export const VariantBoard = memo(function VariantBoard({
         checked?.includes(sq) ? 'check' : '',
         marks?.includes(sq) ? 'mark' : '',
         highlights?.get(sq) ?? '',
+        marked.get(sq) ?? '',
         queued.has(sq) ? 'premove' : '',
         // pointing at a destination shades it, as on the standard board
         isDest && settings.showDests && !premoving ? 'dest' : '',
@@ -503,9 +504,8 @@ export const VariantBoard = memo(function VariantBoard({
   )
 })
 
-// chessground's measures, in squares: arrow margin and circle stroke (a brush has its own line width)
+// chessground's measures, in squares: the arrow margin (a brush has its own line width)
 const MARGIN = 10 / 64
-const CIRCLE = [3 / 64, 4 / 64]
 
 /** The drawn arrows and circles, drawn as chessground draws them (knight jumps bent into an L, as on Board). */
 function Drawings({ shapes, drawing, orientation, width, height }: { shapes: BoardShape[]; drawing: Shape | null; orientation: Side; width: number; height: number }) {
@@ -520,7 +520,7 @@ function Drawings({ shapes, drawing, orientation, width, height }: { shapes: Boa
   }
   return (
     // over the pieces and the move dots, as on the standard board
-    <svg className="pointer-events-none absolute inset-0 z-4 h-full w-full opacity-60" viewBox={`0 0 ${width} ${height}`} aria-hidden>
+    <svg className="pointer-events-none absolute inset-0 z-4 h-full w-full opacity-85" viewBox={`0 0 ${width} ${height}`} aria-hidden>
       <defs>
         {brushes.map((b) => (
           <marker key={b.key} id={`${uid}-${b.key}`} orient="auto" overflow="visible" markerWidth={4} markerHeight={4} refX={2.05} refY={2}>
@@ -533,7 +533,8 @@ function Drawings({ shapes, drawing, orientation, width, height }: { shapes: Boa
         const brush = brushOf(s.brush)
         const opacity = (brush.opacity || 1) * (current ? 0.9 : 1)
         const [x1, y1] = center(s.orig)
-        if (!s.dest) return <circle key={i} cx={x1} cy={y1} r={0.5 - CIRCLE[1] / 2} fill="none" stroke={brush.color} strokeWidth={CIRCLE[current ? 0 : 1]} opacity={opacity} />
+        // a marked square is filled under its piece instead
+        if (!s.dest) return null
         const [x2, y2] = center(s.dest)
         const tx = x2 - x1
         const ty = y2 - y1
