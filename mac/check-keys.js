@@ -67,18 +67,37 @@
     await press(uci.slice(0, 2))
     await press(uci.slice(2, 4))
   }
-  /** a legal move that isn't the answer */
-  const miss = async (answer) => {
+  /** a piece and a square it may go to that isn't the answer, the piece in hand; null when only pawns, or only the answer, can move */
+  const other = async (answer) => {
     const side = black() ? 'b' : 'w'
     for (const [sq, v] of Object.entries(pieces())) {
       if (v[1] !== side || v.endsWith('pawn')) continue
       await press(sq)
-      const dest = marked('move-dest').map((el) => el.cgKey)
-      const to = dest.find((d) => sq + d !== answer.slice(0, 4))
-      if (to) return press(to)
+      const to = marked('move-dest').map((el) => el.cgKey).find((d) => sq + d !== answer.slice(0, 4))
+      if (to) return [sq, to]
       await press(sq)
     }
-    throw new Error('no wrong move to make')
+    return null
+  }
+  /** a legal move that isn't the answer */
+  const miss = async (answer) => {
+    const found = await other(answer)
+    if (!found) throw new Error('no wrong move to make')
+    return press(found[1])
+  }
+  /** a puzzle where a wrong move can be made: past the ones that leave no choice */
+  const choice = async () => {
+    for (;;) {
+      const p = await ready()
+      const found = await other(p[2].split(' ')[1])
+      if (found) {
+        await press(found[0])
+        return p
+      }
+      await click('Show solution')
+      await click('Next puzzle')
+      await wait(700)
+    }
   }
   /** the right button draws in yellow and marks in red, and the next left press wipes both */
   const marks = async () => {
@@ -107,7 +126,7 @@
     })
   /** a puzzle screen: its keys before the first move, over a wrong one, and through the whole solution */
   const puzzle = async () => {
-    const p = await ready()
+    const p = await choice()
     const answer = p[2].split(' ')
     await walk(1)
     // browsed back, a press on the board returns to the move to find
@@ -211,7 +230,7 @@
       for (const path of ['/train', '/puzzles/rated', '/puzzles/rated?theme=pin']) {
         if (path !== '/train') await go(path)
         if (button('Next puzzle')) await click('Next puzzle')
-        const p = await ready()
+        const p = await choice()
         const here = placed()
         await leave(path)
         if (placed() !== here) throw new Error(path + ': another puzzle after leaving it')
@@ -241,7 +260,7 @@
     await check('Rated: what if, explained, and the one before', async () => {
       const path = '/puzzles/rated'
       await go(path)
-      const p = await ready()
+      const p = await choice()
       const start = placed()
       await click('Show solution')
       await until('the end', () => status() === 'failed', 8000)
@@ -303,7 +322,7 @@
       if (button('Next puzzle')) await click('Next puzzle')
       const nav = () => document.querySelector('nav')?.getBoundingClientRect().width || 0, panel = () => document.querySelector('.bl-side').getBoundingClientRect().width
       const wide = () => board().getBoundingClientRect().width
-      let p = await ready()
+      let p = await choice()
       const was = wide()
       ;[...document.querySelectorAll('nav button')].find((b) => /Hide sidebars/.test(b.innerText)).click()
       await until('both gone', () => !nav() && !panel(), 1500)
