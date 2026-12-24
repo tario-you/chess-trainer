@@ -6,9 +6,10 @@
 > - **What if?** Once a puzzle is over, go back to any position and move any piece: Stockfish answers, says what its move does and who stands better, for as long as you play on.
 > - **Previous** goes back through the puzzles you were given, each with its solution, and forward again to the one you were on.
 > - **Every chess word** has a dotted line and is explained while the mouse is on it (English and Chinese). Code: `src/ui/glossary`.
-> - **The arrow keys**, or A and D, or H and L, walk through the moves on every board; Z hides both sidebars. The right button draws yellow arrows and marks squares red.
-> - **Mac app:** `bash mac/build.sh` puts it in `/Applications`; `bash mac/check.sh` plays it unseen.
-> - **Progress on GitHub:** the Mac app keeps your progress in a private `chess-progress` repository of your own, through the [`gh`](https://cli.github.com) you are signed in with. No token is stored.
+> - **The arrow keys**, or A and D, or H and L, walk through the moves on every board; each sidebar has a button that hides it, and Z hides both. The right button draws yellow arrows and marks squares red.
+> - **Mac app:** `bash mac/build.sh` puts it in `/Applications`; `bash mac/check.sh` plays it unseen; `bash mac/ship.sh "Rated"` builds a change, plays the one screen it is on, pushes and installs it, and plays the rest after.
+> - **iPhone app:** `bash ios/build.sh` signs it with your Xcode account and installs it (set your team in `ios/project.yml`); `bash ios/check.sh` plays it in a simulator.
+> - **Progress on GitHub:** the Mac app keeps your progress in a private `chess-progress` repository of your own, through the [`gh`](https://cli.github.com) you are signed in with. No token is stored. The iPhone app saves to the same repository with a key you make on github.com for it alone, kept in the phone's Keychain.
 >
 > `git pull upstream main` brings Open Chess's updates.
 
