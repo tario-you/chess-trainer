@@ -13,7 +13,9 @@
     "settings": "Configurações",
     "more": "Mais",
     "main": "Principal",
-    "skip": "Ir para o conteúdo"
+    "skip": "Ir para o conteúdo",
+    "hideSidebars": "Ocultar painéis",
+    "showSidebars": "Mostrar painéis"
   },
   "common": {
     "white": "Brancas",

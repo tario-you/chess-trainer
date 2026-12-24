@@ -6,6 +6,7 @@ import { Panel, Skeleton } from '../../ui/kit'
 import { dailyPuzzle, getPuzzleRating, nextPuzzle, noPuzzleReason, recordAttempt, themeList, triedIn, type NoPuzzleReason, type Puzzle } from './puzzlesData'
 import { usePuzzle } from './usePuzzle'
 import { StatusBlock } from './PuzzleCoach'
+import { PuzzleTurnBar } from './TurnBar'
 import { NoPuzzles } from './NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 
@@ -92,9 +93,11 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
       </div>
     )
 
+  const onNext = daily ? () => void nav('/puzzles/rated') : () => void load()
   return (
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
+      turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={daily ? t('puzzles.more') : undefined} points={delta} />}
       side={
         <Panel className="flex flex-col overflow-y-auto">
           <div className="border-b border-line p-4">
@@ -126,7 +129,7 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
 
           <PuzzleActions
             pz={pz}
-            onNext={daily ? () => nav('/puzzles/rated') : () => void load()}
+            onNext={onNext}
             nextLabel={daily ? t('puzzles.more') : undefined}
             onRetry={retry}
           >

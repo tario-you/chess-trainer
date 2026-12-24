@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -192,6 +192,50 @@
       if (!/Lesson: /.test(text())) throw new Error('no lesson after the solution was asked for')
       const kept = (await rows('puzzleAttempts')).filter((a) => a.puzzleId === id)
       if (kept.length !== 2 || kept.some((a) => a.solved)) throw new Error('the solution asked for is not kept as a miss')
+    })
+    await check('Both sidebars hidden', async () => {
+      await go('/train')
+      const nav = () => document.querySelector('nav')?.getBoundingClientRect().width || 0, panel = () => document.querySelector('.bl-side').getBoundingClientRect().width
+      const wide = () => board().getBoundingClientRect().width
+      let p = await ready()
+      const was = wide()
+      ;[...document.querySelectorAll('nav button')].find((b) => /Hide sidebars/.test(b.innerText)).click()
+      await until('both gone', () => !nav() && !panel(), 1500)
+      if (wide() <= was) throw new Error(`the board is ${wide()} wide, it was ${was}`)
+      await wait(1200)
+      await send({ shot: 'focus-asked' })
+      const bar = (t) => [...turnBar().querySelectorAll('button')].find((b) => (b.innerText + (b.getAttribute('aria-label') ?? '')).includes(t))
+      // a wrong move: answered on the bar, and taken back there
+      const here = placed()
+      await miss(p[2].split(' ')[1])
+      if (await answered(null)) {
+        if (!/ is wrong\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        await send({ shot: 'focus-wrong' })
+        bar('Try again').click()
+        await back(here, 'Try again on the bar')
+        bar('Show solution').click()
+      }
+      await until('the verdict on the bar', () => turnBar().dataset.turn === 'right' && !/Checking/.test(turnBar().innerText), 12000)
+      await wait(700)
+      if (!/\S+: .+\./.test(turnBar().innerText)) throw new Error('the bar gives no reason: ' + turnBar().innerText)
+      await strike('Down')
+      await send({ shot: 'focus-done' })
+      // the arrow keys work here too, the bar telling each move
+      await walk(1)
+      if (offPage()) throw new Error(offPage())
+      bar('Next puzzle').click()
+      await until('the next one', () => ['w', 'b'].includes(turnBar()?.dataset.turn) && board() && find(), 8000)
+      // Z brings them back, and hides them again; the choice outlives the page
+      await strike('Z')
+      await until('both back', () => nav() && panel(), 1500)
+      await strike('Z')
+      await until('both gone again', () => !nav() && !panel(), 1500)
+      if (!JSON.parse(localStorage['oc-settings']).state.focus) throw new Error('the choice is not kept')
+      // where the panel is the screen, it stays
+      await go('/lessons/forks')
+      await until('the lesson and its text', () => /knight/i.test(text()) && !nav() && panel())
+      document.querySelector('[aria-label="Show sidebars"]').click()
+      await until('both back by the button', () => nav() && panel(), 1500)
     })
     for (const path of ['/puzzles/rated', '/puzzles/daily', '/puzzles/rated?theme=fork'])
       await check(path, async () => {

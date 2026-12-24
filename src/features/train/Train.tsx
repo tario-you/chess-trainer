@@ -18,6 +18,7 @@ import { learn, motifRating, motifRows, motifsOf, placed, placement, rating, ski
 import { recordTraining } from './record'
 import { useGithub } from '../../sync/github'
 import { useRoom } from '../../ui/useRoom'
+import { PuzzleTurnBar } from '../puzzles/TurnBar'
 
 /** Puzzles in a day's training. More can be done; this is where the day is full. */
 const DAY_GOAL = 20
@@ -138,6 +139,7 @@ export default function Train() {
   return (
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
+      turn={<PuzzleTurnBar pz={pz} onNext={() => void next()} points={result?.delta} />}
       side={
         <Panel ref={panel} className="flex flex-col overflow-y-auto">
           <div className="border-b border-line p-4">

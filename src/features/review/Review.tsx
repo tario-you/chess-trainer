@@ -531,6 +531,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
 
   return (
     <BoardLayout
+      keepSide
       above={review ? <EvalStrip score={score} orientation={orientation} /> : undefined}
       top={orientation === 'white' ? bar('b') : bar('w')}
       bottom={orientation === 'white' ? bar('w') : bar('b')}

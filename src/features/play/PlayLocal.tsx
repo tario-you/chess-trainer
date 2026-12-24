@@ -158,7 +158,6 @@ export default function PlayLocal() {
     <PlayerBar
       name={sideName(c)}
       {...sideBar(c, cap, clock)}
-      // nothing else says whose turn it is when there is no clock
       turn={!end && game.atLive && turn === c ? t('play.toMove') : undefined}
       avatar={<SideAvatar side={c} />}
     />

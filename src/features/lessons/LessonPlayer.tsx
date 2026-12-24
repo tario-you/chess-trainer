@@ -18,6 +18,7 @@ import { usePuzzle, type PuzzleStatus } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
 import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton, TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
 import { PuzzleCoach, reasonText } from '../puzzles/PuzzleCoach'
+import { PuzzleTurnBar, TurnBar } from '../puzzles/TurnBar'
 import { standingOf, whyRight, type Standing } from '../puzzles/why'
 
 type State = 'playing' | 'wrong' | 'stepDone' | 'failed' | 'thinking'
@@ -268,6 +269,18 @@ export default function LessonPlayer() {
 
   return (
     <BoardLayout
+      keepSide
+      turn={
+        finished ? undefined : line ? (
+          <PuzzleTurnBar pz={pz} withPanel />
+        ) : (
+          <TurnBar
+            color={solver}
+            tone={state === 'stepDone' ? 'right' : state === 'failed' ? 'wrong' : 'turn'}
+            title={state === 'stepDone' ? t('lessons.success') : state === 'failed' ? t('lessons.failure') : undefined}
+          />
+        )
+      }
       board={
         <TrainerBoard
           key={`${stepIdx}-${attempt}`}

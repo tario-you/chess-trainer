@@ -13,6 +13,7 @@ import { usePuzzle, type PuzzleLine } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
 import { TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
 import { PuzzleCoach, reasonText } from '../puzzles/PuzzleCoach'
+import { PuzzleTurnBar } from '../puzzles/TurnBar'
 import { useWhys } from '../puzzles/useWhys'
 import { whyOpening, whyRight } from '../puzzles/why'
 
@@ -116,6 +117,8 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
 
   return (
     <BoardLayout
+      keepSide
+      turn={card ? <PuzzleTurnBar pz={pz} withPanel /> : undefined}
       board={
         <TrainerBoard
           at={pz}

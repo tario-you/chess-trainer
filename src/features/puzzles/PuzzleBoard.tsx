@@ -6,6 +6,7 @@ import { Board, type BoardProps } from '../../board/Board'
 import { uciArrow } from '../../board/shapes'
 import { uciLineToSan } from '../../chess/util'
 import { MoveNav } from '../analysis/MoveNav'
+import { TurnFlash } from './TurnBar'
 import { solverColor, type Puzzle } from './puzzlesData'
 import type { PuzzleState } from './usePuzzle'
 import { overlayOpen } from '../../ui/kit'
@@ -48,18 +49,21 @@ export function PuzzleBoard({ pz, locked = false }: { pz: PuzzleState; locked?: 
   const side = pz.solverColor
   const marks = usePuzzleMarks(pz)
   return (
-    <TrainerBoard
-      at={pz}
-      running={!locked && pz.status !== 'solved' && pz.status !== 'failed'}
-      fen={pz.fen}
-      orientation={side}
-      lastMove={pz.lastMove}
-      highlights={pz.highlights}
-      {...marks}
-      movable={!locked && pz.canMove ? side : 'none'}
-      onMove={pz.onMove}
-      onPress={!locked && pz.status === 'refuted' ? pz.tryAgain : undefined}
-    />
+    <div className="relative">
+      <TrainerBoard
+        at={pz}
+        running={!locked && pz.status !== 'solved' && pz.status !== 'failed'}
+        fen={pz.fen}
+        orientation={side}
+        lastMove={pz.lastMove}
+        highlights={pz.highlights}
+        {...marks}
+        movable={!locked && pz.canMove ? side : 'none'}
+        onMove={pz.onMove}
+        onPress={!locked && pz.status === 'refuted' ? pz.tryAgain : undefined}
+      />
+      {!locked && <TurnFlash color={side} />}
+    </div>
   )
 }
 

@@ -459,7 +459,7 @@ function PlayBotGame({ bot }: { bot: Bot }) {
       bubble={chat ?? undefined}
     />
   )
-  const userBar = <PlayerBar name={t('common.you')} rating={league.userRating} {...sideBar(userColor, cap, clock)} />
+  const userBar = <PlayerBar name={t('common.you')} rating={league.userRating} {...sideBar(userColor, cap, clock)} turn={!end && game.atLive && game.turn === userColor ? t('play.toMove') : undefined} />
   const flipped = orientation !== userColor
 
   return (

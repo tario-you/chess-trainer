@@ -43,7 +43,7 @@ interface Told {
 }
 
 /** Every move the solver's side makes in the line, with why it is right. */
-function useTold(pz: PuzzleState, whole: boolean): Told[] {
+export function useTold(pz: PuzzleState, whole: boolean): Told[] {
   const { steps, base, solverColor } = pz
   return useMemo(() => {
     const out: Told[] = []

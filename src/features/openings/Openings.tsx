@@ -110,6 +110,7 @@ export default function Openings() {
         {t('openings.title')}
       </h1>
       <BoardLayout
+        keepSide
         board={
           <Board
             fen={game.fen}

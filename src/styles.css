@@ -661,6 +661,8 @@ cg-board square[class*='mark-'] {
    width holds the board shorter, and scrolls on its own only past that. */
 .board-layout {
   --bar: 48px;
+  /* the turn bar and the gap over it */
+  --turn: 64px;
   --side: 380px;
   --gap: 20px;
   --pad: 16px;
@@ -685,9 +687,9 @@ cg-board square[class*='mark-'] {
     --bs: max(
       360px,
       min(
-        calc(100dvh - var(--inset-top) - 2 * var(--pad) - var(--bars) * var(--bar)),
-        /* 12px: the scrollbar gutter <main> keeps */
-        calc(100vw - 168px - 12px - var(--side) - var(--gap) - 2 * var(--pad) - var(--evalw))
+        calc(100dvh - var(--inset-top) - 2 * var(--pad) - var(--bars) * var(--bar) - var(--turns) * var(--turn)),
+        /* 12px: the scrollbar gutter <main> keeps; --gutter: room for the button that brings the sidebars back */
+        calc(100vw - var(--rail, 168px) - 12px - var(--side) - var(--gap) - 2 * var(--pad) - var(--evalw) - 2 * var(--gutter, 0px))
       )
     );
     display: grid;
@@ -705,7 +707,7 @@ cg-board square[class*='mark-'] {
   .bl-side {
     display: flex;
     flex-direction: column;
-    height: max(calc(100dvh - var(--inset-top) - 2 * var(--pad)), calc(var(--bs) + var(--bars) * var(--bar)));
+    height: max(calc(100dvh - var(--inset-top) - 2 * var(--pad)), calc(var(--bs) + var(--bars) * var(--bar) + var(--turns) * var(--turn)));
     overflow-y: auto;
     padding: 0;
   }
@@ -713,6 +715,35 @@ cg-board square[class*='mark-'] {
 @media (min-width: 1536px) {
   .board-layout {
     --side: 420px;
+  }
+}
+/* Both sidebars hidden: the board takes their place */
+@media (min-width: 1024px) {
+  [data-focus] {
+    --rail: 0px;
+    --gutter: 44px;
+  }
+  [data-focus] .board-layout:not([data-keep-side]) {
+    --side: 0px;
+    --gap: 0px;
+    grid-template-columns: auto;
+  }
+  [data-focus] .board-layout:not([data-keep-side]) .bl-side {
+    display: none;
+  }
+}
+
+.turn-flash {
+  animation: turn-flash 1100ms var(--ease-out) both;
+}
+@keyframes turn-flash {
+  0% { opacity: 0; transform: scale(0.9); }
+  12%, 78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-flash {
+    animation: none;
   }
 }
 

@@ -9,6 +9,7 @@ import { getPuzzleRating, noPuzzleReason, runPuzzle, rushPuzzle, recordAttempt, 
 import { streakTarget } from './streak'
 import { usePuzzle } from './usePuzzle'
 import { PuzzleCoach, StatusBlock } from './PuzzleCoach'
+import { PuzzleTurnBar } from './TurnBar'
 import { NoPuzzles } from './NoPuzzles'
 import { ActionGrid, AnalyzeButton, HintButton, PuzzleBoard, RetryButton, SolutionButton, TrainerNav, TryAgain, useEnter } from './PuzzleBoard'
 import { formatClock } from '../../board/PlayerBar'
@@ -175,6 +176,8 @@ function RushRun({ mode }: { mode: string }) {
 
   return (
     <BoardLayout
+      keepSide
+      turn={phase === 'over' && reviewing ? <PuzzleTurnBar pz={rv} withPanel /> : phase === 'running' ? <PuzzleTurnBar pz={pz} withPanel /> : undefined}
       board={
         phase === 'running' && puzzle ? (
           <PuzzleBoard key={puzzle.id} pz={pz} />

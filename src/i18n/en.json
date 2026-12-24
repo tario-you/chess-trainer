@@ -13,7 +13,9 @@
     "settings": "Settings",
     "more": "More",
     "main": "Main",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "hideSidebars": "Hide sidebars",
+    "showSidebars": "Show sidebars"
   },
   "common": {
     "white": "White",

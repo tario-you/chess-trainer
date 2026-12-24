@@ -84,7 +84,7 @@ export function PlayerBar({
   clock?: number
   clockActive?: boolean
   thinking?: string
-  /** this side is to move: the label beside the name ("To move"), for games where no clock says so */
+  /** this side is to move: the label beside the name ("To move") */
   turn?: string
   avatar?: ReactNode
   /** a line the player says; shown as a speech bubble for a few seconds */
@@ -106,10 +106,7 @@ export function PlayerBar({
           {rating !== undefined && <span className="tabular shrink-0 whitespace-nowrap font-normal text-fg-3">{rating}</span>}
           {thinking && <span className="ml-1 shrink-0 animate-pulse whitespace-nowrap text-xs font-semibold text-fg-3">{thinking}</span>}
           {turn && (
-            <span className="ml-1 inline-flex shrink-0 items-center gap-1 self-center whitespace-nowrap text-xs font-semibold text-fg-2">
-              <span className="size-2 rounded-full bg-accent" aria-hidden />
-              {turn}
-            </span>
+            <span className="ml-1 shrink-0 self-center whitespace-nowrap rounded-md bg-accent px-2 text-sm font-extrabold text-black">{turn}</span>
           )}
         </div>
         <div className="flex h-4 items-center overflow-hidden">

@@ -150,8 +150,10 @@ window.checkTools = (() => {
     await send({ right: [...at(a), ...at(b)] })
     await drawn()
   }
+  /** what the bar at the foot of the board says: whose move it is ('w' or 'b'), or the verdict ('right' or 'wrong') */
+  const turnBar = () => document.querySelector('[data-testid=turn]')
   /** a real key press, as the keyboard makes it */
-  const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'] }
+  const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'], Z: [6, 'z'] }
   const strike = async (name) => {
     const owner = await send({ key: KEYS[name] })
     await drawn()
@@ -163,6 +165,10 @@ window.checkTools = (() => {
     if (!side) return null
     const room = innerHeight - 32, box = side.getBoundingClientRect(), over = (el) => el.scrollHeight - el.clientHeight
     if (over(main) > 1) return `the page scrolls by ${over(main)}`
+    // whose move it is stands at the foot of the board, on the page, as wide as the board
+    const turn = main.querySelector('[data-testid=turn]')?.getBoundingClientRect(), wide = main.querySelector('.cg-wrap, .vboard')?.getBoundingClientRect()
+    if (turn && (turn.bottom > innerHeight || turn.top < wide.bottom - 1 || Math.abs(turn.width - wide.width) > 2)) return `the turn bar is at ${Math.round(turn.top)} to ${Math.round(turn.bottom)}`
+    if (!box.width) return null
     if (Math.abs(box.height - room) > 1 || box.bottom > innerHeight) return `the panel is ${Math.round(box.height)} tall on a page with ${room}`
     for (const el of [side, ...side.children]) if (over(el) > 1) return `the panel scrolls by ${over(el)}`
     return null
@@ -193,5 +199,5 @@ window.checkTools = (() => {
     }
     before = now
   }, 150)
-  return { offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
+  return { turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
 })()

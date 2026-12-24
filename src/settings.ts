@@ -53,6 +53,8 @@ export interface Settings {
   /** darker accent and danger colours so white text meets WCAG AA */
   highContrast: boolean
   haptics: boolean
+  /** both sidebars hidden: the board alone */
+  focus: boolean
   reviewDepth: number
   assist: AssistSettings
   /** optional personal token: the Lichess opening explorer requires one */
@@ -85,6 +87,7 @@ export const useSettings = create<Settings>()(
       animation: true,
       highContrast: false,
       haptics: true,
+      focus: false,
       reviewDepth: 14,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
       lichessToken: '',

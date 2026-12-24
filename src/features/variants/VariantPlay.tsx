@@ -501,7 +501,7 @@ function Game({ variant, rules }: { variant: Variant; rules: Rules }) {
         {...sideBar(c, material, clock)}
         thinking={isBot && thinking ? t('play.thinking') : undefined}
         // two players at one screen: nothing else says whose turn it is when there is no clock
-        turn={twoPlayers && !end && game.atLive && game.turn === c ? t('play.toMove') : undefined}
+        turn={(twoPlayers || c === userColor) && !end && game.atLive && game.turn === c ? t('play.toMove') : undefined}
         avatar={isBot ? <BotAvatar bot={bot} mood={mood} size={40} /> : twoPlayers ? <SideAvatar side={c} /> : undefined}
         bubble={isBot ? (chat ?? undefined) : undefined}
       />

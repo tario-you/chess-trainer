@@ -2,15 +2,21 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
+  const { send, log, wait, until, text, errors, turnBar, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
   const used = new Set()
-  let misses = 0
+  let misses = 0, flashes = 0
   /** which puzzle is on the board, by what is on it */
   const find = () => bank.get(key(pieces(), black()))
   const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
   const tiles = () => document.querySelector('[data-testid=today]').innerText.split('/')[0].trim()
 
   const solve = async (p, wrongFirst) => {
+    // whose move it is, at the foot of the board and across it: the side the pieces say
+    const mover = black() ? 'b' : 'w', words = black() ? 'Black to move' : 'White to move'
+    if (turnBar().dataset.turn !== mover || !turnBar().innerText.includes(words)) throw new Error(`the turn bar says ${turnBar().dataset.turn} ${turnBar().innerText} for ${mover}`)
+    const flash = document.querySelector('[data-testid=turn-flash]')
+    if (flash && !flash.innerText.includes(words)) throw new Error('the flash names the wrong side')
+    if (flash) flashes++
     const moves = p[2].split(' ')
     const at0 = pieces()
     let inHand = false
@@ -30,6 +36,7 @@
       // any mate wins a mate in 1, so there the other move can be right as well
       if (!said) return false
       await log(`   ${document.querySelector('[data-testid=coach] .strong, [data-testid=coach]').innerText.split('\n')[0]}. ${said}`)
+      if (turnBar().dataset.turn !== 'wrong') throw new Error('the turn bar does not turn red')
       await send({ shot: `wrong-${misses}` })
       // the three ways to take it back: the button, the keyboard, and just reaching for a piece
       if (misses % 3 === 0) button('Try again').click()
@@ -62,6 +69,7 @@
       await wait(60)
     }
     await until('the verdict', () => ['solved', 'failed'].includes(status()), 6000)
+    if (turnBar().dataset.turn !== 'right') throw new Error('the turn bar does not turn green')
     const why = await until('every reason', () => (reasons().length && !reasons().some((w) => /Checking/.test(w)) ? reasons() : null), 8000)
     const vague = why.find((w) => /The strongest move here/.test(w))
     if (vague) throw new Error(`puzzle ${p[0]}: a move with no real reason: ${vague}`)
@@ -118,6 +126,7 @@
       await until('the next one', () => !/Next puzzle/.test(text()), 5000)
     }
     if (!known) throw new Error('no level after ' + N)
+    if (flashes < N - 2) throw new Error(`the turn flashed on ${flashes} boards of ${N}`)
     const saved = await rows('puzzleAttempts')
     const kv = (await rows('kv')).find((r) => r.id === 'puzzleRating')
     await log(`presses: ${released()} landed, every move taken`)

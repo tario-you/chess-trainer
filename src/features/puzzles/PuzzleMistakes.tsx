@@ -7,6 +7,7 @@ import { EmptyState, Panel, Skeleton } from '../../ui/kit'
 import { recordAttempt } from './puzzlesData'
 import { usePuzzle } from './usePuzzle'
 import { StatusBlock } from './PuzzleCoach'
+import { PuzzleTurnBar } from './TurnBar'
 import { PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 import { forToday, isGoodAlternative, mistakePuzzles, type ScheduledMistake } from './mistakes'
 
@@ -87,9 +88,16 @@ export default function PuzzleMistakes() {
       </div>
     )
 
+  const onNext = last
+    ? () => void nav('/puzzles')
+    : () => {
+        setI(i + 1)
+        setKey((k) => k + 1)
+      }
   return (
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={`${puzzle.id}-${key}`} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
+      turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={last ? t('puzzles.more') : undefined} />}
       side={
         <Panel className="flex flex-col overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
@@ -129,14 +137,7 @@ export default function PuzzleMistakes() {
           )}
           <PuzzleActions
             pz={pz}
-            onNext={
-              last
-                ? () => nav('/puzzles')
-                : () => {
-                    setI(i + 1)
-                    setKey((k) => k + 1)
-                  }
-            }
+            onNext={onNext}
             nextLabel={last ? t('puzzles.more') : undefined}
             onRetry={() => setKey((k) => k + 1)}
           >

@@ -13,7 +13,9 @@
     "settings": "Ayarlar",
     "more": "Daha Fazla",
     "main": "Ana",
-    "skip": "İçeriğe geç"
+    "skip": "İçeriğe geç",
+    "hideSidebars": "Panelleri gizle",
+    "showSidebars": "Panelleri göster"
   },
   "common": {
     "white": "Beyaz",

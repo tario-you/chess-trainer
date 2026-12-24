@@ -13,7 +13,9 @@
     "settings": "Impostazioni",
     "more": "Altro",
     "main": "Principale",
-    "skip": "Vai al contenuto"
+    "skip": "Vai al contenuto",
+    "hideSidebars": "Nascondi i pannelli",
+    "showSidebars": "Mostra i pannelli"
   },
   "common": {
     "white": "Bianco",

@@ -187,6 +187,7 @@ export default function Analysis() {
   return (
     <>
       <BoardLayout
+        keepSide
         above={engineOn ? <EvalStrip score={evalScore} orientation={orientation} /> : undefined}
         evalBar={engineOn ? <EvalBar score={evalScore} orientation={orientation} /> : undefined}
         board={

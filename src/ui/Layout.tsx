@@ -1,10 +1,11 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { DotsThreeOutline } from '@phosphor-icons/react'
+import { DotsThreeOutline, SidebarSimple } from '@phosphor-icons/react'
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Logo } from './Logo'
 import { AppIcon } from './AppIcon'
-import { BoardScreenSkeleton, HubSkeleton, SetupSkeleton, useDismiss } from './kit'
+import { BoardScreenSkeleton, HubSkeleton, SetupSkeleton, overlayOpen, useDismiss } from './kit'
+import { useSettings } from '../settings'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useRouteChange } from './useRouteChange'
 import { NAV_ROUTES, navItemFor, skeletonFor, type NavItem } from './routes'
@@ -40,6 +41,26 @@ function useInstantThemeSwitch() {
   }, [])
 }
 
+/** Both sidebars, there or gone: the button, or Z as on Lichess (its zen mode). Kept from one launch to the next. */
+function useFocus(): [boolean, () => void] {
+  const focus = useSettings((s) => s.focus)
+  const toggle = () => useSettings.setState((s) => ({ focus: !s.focus }))
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      const typing = el?.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !['checkbox', 'button', 'radio', 'range'].includes(el.type))
+      // an input method for Chinese or Japanese takes the letter and names it Process
+      const z = e.key.toLowerCase() === 'z' || (e.key === 'Process' && e.code === 'KeyZ')
+      if (!z || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing || overlayOpen()) return
+      e.preventDefault()
+      toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return [focus, toggle]
+}
+
 export function Layout() {
   const { t } = useTranslation()
   const location = useLocation()
@@ -47,6 +68,7 @@ export function Layout() {
   const main = useRef<HTMLElement>(null)
   useRouteChange(main)
   useInstantThemeSwitch()
+  const [focus, toggleFocus] = useFocus()
 
   const more = useMoreSheet(location.pathname)
   const inMore = mobileMore.some((i) => i.to === current)
@@ -63,7 +85,7 @@ export function Layout() {
   }
 
   return (
-    <div className="flex h-full pt-[var(--inset-top)]">
+    <div className="flex h-full pt-[var(--inset-top)]" data-focus={focus || undefined}>
       <a
         href="#main"
         onClick={skipToMain}
@@ -73,7 +95,15 @@ export function Layout() {
       </a>
 
       {/* Desktop rail */}
-      <nav className="hidden w-[168px] shrink-0 flex-col overflow-y-auto bg-rail py-3 lg:flex" aria-label={t('nav.main')}>
+      {focus && (
+        // where the button that hid them was
+        <div className="fixed bottom-2 left-1 z-(--z-nav) hidden lg:block">
+          <button className="btn btn-ghost btn-icon" onClick={toggleFocus} aria-label={t('nav.showSidebars')} title={`${t('nav.showSidebars')} (Z)`}>
+            <SidebarSimple size={22} weight="bold" />
+          </button>
+        </div>
+      )}
+      <nav className={`hidden w-[168px] shrink-0 flex-col overflow-y-auto bg-rail py-3 ${focus ? '' : 'lg:flex'}`} aria-label={t('nav.main')}>
         <Link to="/" className="mb-2 flex items-center gap-2 px-3 py-2">
           <Logo size={30} />
           <span className="whitespace-nowrap text-lg font-extrabold">Open Chess</span>
@@ -85,6 +115,14 @@ export function Layout() {
           {railBottom.map((i) => (
             <RailLink key={i.to} item={i} current={i.to === current} />
           ))}
+          <button
+            className="rail-item mx-2 flex h-10 w-[calc(100%-1rem)] items-center gap-3 rounded-ui px-3 text-left text-ui leading-4 font-semibold text-fg-2 hover:bg-raise/60 hover:text-fg"
+            onClick={toggleFocus}
+            title={`${t('nav.hideSidebars')} (Z)`}
+          >
+            <SidebarSimple size={22} weight="bold" className="shrink-0" />
+            <span className="min-w-0">{t('nav.hideSidebars')}</span>
+          </button>
         </div>
       </nav>
 

@@ -13,7 +13,9 @@
     "settings": "设置",
     "more": "更多",
     "main": "主导航",
-    "skip": "跳到主要内容"
+    "skip": "跳到主要内容",
+    "hideSidebars": "隐藏侧栏",
+    "showSidebars": "显示侧栏"
   },
   "common": {
     "white": "白方",
