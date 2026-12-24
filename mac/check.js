@@ -119,12 +119,13 @@
         if (v[1] !== side) continue
         await press(sq)
         const dest = [...board().querySelectorAll('square.move-dest')].map(squareOf)
-        const last = moves.length === 2
-        const to = dest.find((d) => sq + d !== moves[1].slice(0, 4) && !(last && p[4].includes('mate')))
+        const to = dest.find((d) => sq + d !== moves[1].slice(0, 4))
         if (to && !(v.endsWith('pawn') && /[18]$/.test(to))) { await press(to); break }
         await press(sq)
       }
-      await until('the miss', () => /Not that one|Incorrect/.test(text()) || tiles() !== solve.before, 4000)
+      await until('the miss', () => /Not that one|Solved!/.test(text()), 4000)
+      // any mate wins a mate in 1, so there the other move can be right as well
+      if (/Solved!/.test(text())) return false
       await until('the board back', () => /to move/.test(text()), 4000)
     }
     for (let i = 1; i < moves.length; i += 2) {
@@ -142,6 +143,7 @@
       await wait(60)
     }
     await until('the verdict', () => /Solved!|Failed/.test(text()), 6000)
+    return wrongFirst
   }
 
   try {
@@ -163,10 +165,9 @@
       const p = await until('a puzzle on the board', () => !/Next puzzle/.test(text()) && /to move/.test(text()) && board() && find(), 12000)
       solve.before = tiles()
       if (/Weak spot|Measuring|missed this/.test(text())) throw new Error('the tactic is given away before the answer')
-      const wrong = [2, 5, 9, 12, 16].includes(n)
       const again = used.has(p[0])
       used.add(p[0])
-      await solve(p, wrong)
+      const wrong = await solve(p, [2, 5, 9, 12, 16].includes(n))
       const t = text()
       if (wrong !== /Failed/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
       if (tiles() !== String(n + 1)) throw new Error(`day count is ${tiles()} after ${n + 1}`)
@@ -185,6 +186,7 @@
     if (!known) throw new Error('no level after ' + N)
     const saved = await rows('puzzleAttempts')
     const kv = (await rows('kv')).find((r) => r.id === 'puzzleRating')
+    await log(`presses: ${released} landed, every move taken`)
     await log(`saved: ${saved.length} tries, ${saved.filter((a) => a.solved).length} solved; rating kept ${kv.value.rating}`)
     if (saved.length !== N) throw new Error('saved tries differ')
     const level = /Level \d+/.exec(text())[0]
