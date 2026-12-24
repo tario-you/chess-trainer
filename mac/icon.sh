@@ -15,7 +15,7 @@ strokes() { # crop bolder out: the strokes in their grey, on nothing
   magick -size "$(magick identify -format %wx%h "$t/m.png")" "xc:$ink" "$t/m.png" -alpha off -compose CopyOpacity -composite "PNG32:$3"
 }
 strokes 1656x1578+0+0 5 "$t/whole.png"
-strokes 700x1000+860+300 6 "$t/horse.png"
+strokes 700x1000+860+300 9 "$t/horse.png"
 tile() { # drawing fit out: 1024 square of ground with the drawing in the middle, inside a fit x fit box
   magick -size 1024x1024 "xc:$ground" \( "$1" -resize "$2x$2" \) -gravity center -compose over -composite "PNG24:$3"
 }
@@ -23,7 +23,7 @@ round() { # in size out
   magick -size "$2x$2" xc:black -fill white -draw "roundrectangle 0,0 $(($2 - 1)),$(($2 - 1)) $(($2 * 225 / 1000)),$(($2 * 225 / 1000))" "$t/r.png"
   magick "$1" -resize "$2x$2" "$t/r.png" -alpha off -compose CopyOpacity -composite -strip "PNG32:$3"
 }
-tile "$t/whole.png" 900 "$t/tile.png"; tile "$t/horse.png" 800 "$t/small.png"
+tile "$t/whole.png" 900 "$t/tile.png"; tile "$t/horse.png" 880 "$t/small.png"
 # macOS 26 draws the tile itself from a colour and a layer, with a look of its own on a Mac with dark icons unless
 # that is given too; the glass it puts on a drawing is off
 layer=mac/AppIcon.icon/Assets; mkdir -p "$layer"

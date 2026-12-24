@@ -215,7 +215,7 @@
         await back(here, 'Try again on the bar')
         bar('Show solution').click()
       }
-      await until('the verdict on the bar', () => turnBar().dataset.turn === 'right' && !/Checking/.test(turnBar().innerText), 12000)
+      await until('the verdict on the bar', () => ['right', 'shown'].includes(turnBar().dataset.turn) && !/Checking/.test(turnBar().innerText), 12000)
       await wait(700)
       if (!/\S+: .+\./.test(turnBar().innerText)) throw new Error('the bar gives no reason: ' + turnBar().innerText)
       await strike('Down')

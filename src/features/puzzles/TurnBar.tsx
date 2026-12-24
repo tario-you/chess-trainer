@@ -28,11 +28,11 @@ const GROUND: Record<Side, string> = {
 
 /**
  * Whose move it is, across the whole foot of the board and in that side's own colour, so it is seen without
- * looking away from the pieces. Once there is a verdict it is told here too, green or red.
+ * looking away from the pieces. Once there is a verdict it is told here too, green or red; a solution asked for is neither.
  */
-export function TurnBar({ color, tone = 'turn', title, sub, children }: { color: Side; tone?: 'turn' | 'right' | 'wrong'; title?: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+export function TurnBar({ color, tone = 'turn', title, sub, children }: { color: Side; tone?: 'turn' | 'right' | 'wrong' | 'shown'; title?: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation()
-  const look = tone === 'right' ? 'bg-accent text-black' : tone === 'wrong' ? 'bg-danger-strong text-white' : GROUND[color]
+  const look = tone === 'right' ? 'bg-accent text-black' : tone === 'wrong' ? 'bg-danger-strong text-white' : tone === 'shown' ? 'bg-raise text-fg' : GROUND[color]
   return (
     <div className={`flex h-14 items-center gap-3 rounded-ui-lg px-2.5 ${look}`} data-testid="turn" data-turn={tone === 'turn' ? color : tone}>
       <Mover color={color} size={40} />
@@ -55,7 +55,9 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points }: { pz
   const tried = trial?.[0].move
   const over = status === 'solved' || status === 'failed'
   const wrong = (status === 'wrong' || status === 'refuted') && tried
-  const tone = wrong || (over && end === 'missed') ? 'wrong' : over ? 'right' : 'turn'
+  const tone = wrong || (over && end === 'missed') ? 'wrong' : over ? (end === 'shown' ? 'shown' : 'right') : 'turn'
+  // points lost go with the wrong move that lost them, never with the right one found after it
+  const told = points && (tone === 'right' ? points > 0 : points < 0) ? points : null
   const title = wrong
     ? t('puzzles.moveWrong', { san: tried.san })
     : over
@@ -76,10 +78,10 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points }: { pz
         title && (
           <>
             {title}
-            {over && !!points && (
+            {told && (
               <span className="tabular ml-2">
-                {points > 0 ? '+' : '−'}
-                {Math.abs(points)}
+                {told > 0 ? '+' : '−'}
+                {Math.abs(told)}
               </span>
             )}
           </>

@@ -21,7 +21,7 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
             // a real mouse press: the board ignores events made by a script
             let web = app!.web!
             let at = web.convert(NSPoint(x: p[0], y: p[1]), to: nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] where body["only"] == nil || body["only"] as? String == (type == .leftMouseDown ? "down" : "up") {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: web.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
                 type == .leftMouseDown ? web.mouseDown(with: e) : web.mouseUp(with: e)
             }
@@ -53,10 +53,17 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
 
 let reports = Reports()
 
+extension NSEvent {
+    /// The web view asks which buttons are held and gets those of the real mouse: someone clicking elsewhere on this
+    /// Mac would hold a button down in the check too, and its presses would come out as drags.
+    @objc class func noButtons() -> Int { 0 }
+}
+
 extension App {
     func prepareCheck(_ config: WKWebViewConfiguration) {
         setvbuf(stdout, nil, _IOLBF, 0)
         reports.app = self
+        method_exchangeImplementations(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))!, class_getClassMethod(NSEvent.self, #selector(NSEvent.noButtons))!)
         config.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
         config.userContentController.addScriptMessageHandler(reports, contentWorld: .page, name: "check")
         let mute = "window.AudioContext = undefined; window.Audio = function () { return { play: async () => {}, pause() {} } };"

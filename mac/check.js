@@ -69,7 +69,7 @@
       await wait(60)
     }
     await until('the verdict', () => ['solved', 'failed'].includes(status()), 6000)
-    if (turnBar().dataset.turn !== 'right') throw new Error('the turn bar does not turn green')
+    if (turnBar().dataset.turn !== 'right' || /−/.test(turnBar().innerText)) throw new Error('a right answer reads ' + turnBar().innerText)
     const why = await until('every reason', () => (reasons().length && !reasons().some((w) => /Checking/.test(w)) ? reasons() : null), 8000)
     const vague = why.find((w) => /The strongest move here/.test(w))
     if (vague) throw new Error(`puzzle ${p[0]}: a move with no real reason: ${vague}`)

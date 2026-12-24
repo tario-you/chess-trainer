@@ -56,14 +56,13 @@ window.checkTools = (() => {
   }
   /** the presses as the page got them, to tell one that never came from one the board ignored */
   const trace = []
-  let pressed = 0, released = 0
+  let released = 0
   for (const kind of ['mousedown', 'mouseup'])
     addEventListener(
       kind,
       (e) => {
         trace.push(`${kind} ${Math.round(e.clientX)},${Math.round(e.clientY)}`)
         if (kind === 'mouseup') released++
-        else pressed++
       },
       true,
     )
@@ -71,19 +70,11 @@ window.checkTools = (() => {
   const drawn = async () => {
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
   }
-  /** a press at a point of the page: a hand lets go before it presses again, and presses again what the page never got */
   const pressAt = async (point) => {
-    const downs = pressed, ups = released
+    const before = released
     await send({ press: point })
-    for (let i = 0; pressed === downs || released === ups; i++) {
-      if (i === 4) throw new Error(`the press at ${point.map(Math.round)} never came`)
-      const came = await until('the press', () => pressed > downs && released > ups, 2500).catch(() => false)
-      if (came) break
-      // on a busy Mac one half of a press gets lost on its way to the web view: only that half goes again
-      await log(`   (a ${pressed === downs ? 'press' : 'release'} was lost on the way, sent again)`)
-      if (pressed === downs) await send({ press: point })
-      else await send({ press: point, only: 'up' })
-    }
+    // a hand lets go of one square before it presses the next: on a busy Mac the events can lag behind
+    await until(`the press at ${point.map(Math.round)}`, () => released > before, 5000)
     await drawn()
   }
   const press = (sq) => (trace.push(sq), pressAt(at(sq)))
