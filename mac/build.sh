@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "Open Chess.app" from this folder and puts it in ~/Applications. Progress is kept outside the app.
+# Builds "Open Chess.app" from this folder and puts it in /Applications. Progress is kept outside the app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.nvm/versions/node/v24.19.0/bin:$PATH"
@@ -30,4 +30,4 @@ cat > "$app/Contents/Info.plist" <<P
 P
 swiftc -O -swift-version 5 mac/main.swift -o "$app/Contents/MacOS/OpenChess"
 codesign --force --sign - "$app"
-[ "${INSTALL:-1}" = 0 ] || { mkdir -p ~/Applications; rm -rf ~/Applications/"Open Chess.app"; cp -R "$app" ~/Applications/; echo "installed ~/Applications/Open Chess.app"; }
+[ "${INSTALL:-1}" = 0 ] || { rm -rf "/Applications/Open Chess.app"; cp -R "$app" /Applications/; echo "installed /Applications/Open Chess.app"; }
