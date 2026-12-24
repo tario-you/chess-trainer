@@ -30,10 +30,16 @@ function addDays(timestamp: number, days: number): number {
  * When a puzzle from the user's own mistakes comes back, from its attempts alone: nothing else
  * is stored, so the schedule survives sync and backups for free. A miss brings it back the same
  * day; a correct answer counts once a day, and only once the position was due.
+ * The trainer keeps its missed puzzles with the same rules and its own days.
  */
-export function mistakeSchedule(attempts: readonly PuzzleAttemptRow[], now = Date.now()): MemorySchedule {
+export function mistakeSchedule(
+  attempts: readonly PuzzleAttemptRow[],
+  now = Date.now(),
+  mode: PuzzleAttemptRow['mode'] = 'mistakes',
+  intervals: readonly number[] = INTERVALS,
+): MemorySchedule {
   const valid = attempts
-    .filter((a) => a.mode === 'mistakes' && !a.deleted && Number.isFinite(a.date) && a.date > 0 && a.date <= now)
+    .filter((a) => a.mode === mode && !a.deleted && Number.isFinite(a.date) && a.date > 0 && a.date <= now)
     .sort((a, b) => a.date - b.date || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   let successes = 0
   let due: number | null = null
@@ -45,11 +51,11 @@ export function mistakeSchedule(attempts: readonly PuzzleAttemptRow[], now = Dat
       due = attemptDay
       lastCorrectDay = null
     } else if (lastCorrectDay !== attemptDay && (due === null || attemptDay >= due)) {
-      successes = Math.min(successes + 1, INTERVALS.length)
-      due = addDays(attemptDay, INTERVALS[successes - 1])
+      successes = Math.min(successes + 1, intervals.length)
+      due = addDays(attemptDay, intervals[successes - 1])
       lastCorrectDay = attemptDay
     }
   }
   if (due === null) return { status: 'new', due: null, successes: 0 }
-  return { status: due <= day(now) ? 'due' : successes >= INTERVALS.length ? 'mastered' : 'upcoming', due, successes }
+  return { status: due <= day(now) ? 'due' : successes >= intervals.length ? 'mastered' : 'upcoming', due, successes }
 }

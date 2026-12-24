@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Início",
+    "train": "Treinar",
     "play": "Jogar",
     "puzzles": "Problemas",
     "learn": "Aprender",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} bot com regra especial",
     "challengesCount_other": "{{count}} bots com regras especiais",
     "variantsCount_one": "{{count}} variante",
-    "variantsCount_other": "{{count}} variantes"
+    "variantsCount_other": "{{count}} variantes",
+    "train": "Treinar",
+    "trainSub": "Problemas escolhidos para você: seus pontos fracos, no seu nível"
   },
   "play": {
     "botsTab": "Bots",
@@ -1029,5 +1032,22 @@
       "streak3": "3 dias consecutivos",
       "streak7": "7 dias consecutivos"
     }
+  },
+  "train": {
+    "title": "Treino",
+    "level": "Nível {{level}}",
+    "finding": "Encontrando seu nível",
+    "toNext": "{{pct}}% do caminho até o nível {{level}}",
+    "levelUp": "Você chegou ao nível {{level}}",
+    "today": "Hoje",
+    "weak": "Ponto fraco: {{motif}}",
+    "measure": "Medindo: {{motif}}",
+    "again": "Você errou este em {{date}}",
+    "chance": "{{pct}}% de chance",
+    "backToday": "Ele volta hoje, mais tarde",
+    "backOn": "Ele volta em {{date}}",
+    "lesson": "Lição: {{motif}}",
+    "tactics": "Suas táticas, da mais fraca à mais forte",
+    "tacticsEmpty": "Uma tática aparece aqui depois de três problemas."
   }
 }

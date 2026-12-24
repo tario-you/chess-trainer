@@ -52,11 +52,13 @@ export interface PuzzleAttemptRow extends SyncRow {
   puzzleId: string
   rating: number
   solved: boolean
-  mode: 'rated' | 'rush' | 'daily' | 'theme' | 'mistakes'
-  /** the theme trained, for mode 'theme' */
+  mode: 'rated' | 'rush' | 'daily' | 'theme' | 'mistakes' | 'train'
+  /** the theme trained, for mode 'theme', or the motif the trainer picked it for, for mode 'train' */
   theme?: string
   date: number
   ratingAfter?: number
+  /** the puzzle's measured motifs (features/train/skill.ts); missing on older rows and on the user's own mistakes */
+  motifs?: string[]
 }
 
 export interface RepertoireRow extends SyncRow {

@@ -1,0 +1,182 @@
+// Plays the trainer the way a person does: moves by pressing squares, some right and some wrong.
+(async () => {
+  if (window.__checking) return
+  window.__checking = true
+  const send = (m) => window.webkit.messageHandlers.check.postMessage(m)
+  const log = (s) => send({ log: String(s) })
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  const until = async (what, f, ms = 15000) => {
+    const end = Date.now() + ms
+    for (;;) {
+      const v = await f()
+      if (v) return v
+      if (Date.now() > end) throw new Error('waited for: ' + what)
+      await wait(40)
+    }
+  }
+  const text = () => document.querySelector('main')?.innerText ?? ''
+  const errors = []
+  addEventListener('error', (e) => errors.push(e.message))
+  addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)))
+  addEventListener('securitypolicyviolation', (e) => errors.push('blocked ' + e.violatedDirective + ' ' + e.blockedURI))
+  const rows = (store) =>
+    new Promise((ok, no) => {
+      const r = indexedDB.open('open-chess')
+      r.onerror = () => no(r.error)
+      r.onsuccess = () => {
+        const q = r.result.transaction(store).objectStore(store).getAll()
+        q.onsuccess = () => {
+          r.result.close()
+          ok(q.result)
+        }
+      }
+    })
+  const bank = new Map()
+  const load = async () => {
+    const idx = await (await fetch('data/puzzles/index.json')).json()
+    await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => bank.set(p[0], p))))
+  }
+  const board = () => document.querySelector('cg-board')
+  const black = () => document.querySelector('.cg-wrap').classList.contains('orientation-black')
+  const turn = (x, y) => (black() ? [7 - x, 7 - y] : [x, y])
+  /** the square a piece or a mark sits on */
+  const squareOf = (el) => {
+    const r = el.getBoundingClientRect(), b = board().getBoundingClientRect()
+    const [x, y] = turn(Math.round((r.left - b.left) / (b.width / 8)), Math.round((r.top - b.top) / (b.height / 8)))
+    return 'abcdefgh'[x] + (8 - y)
+  }
+  const at = (sq) => {
+    const r = board().getBoundingClientRect()
+    const [x, y] = turn(sq.charCodeAt(0) - 97, 8 - Number(sq[1]))
+    return [r.left + ((x + 0.5) * r.width) / 8, r.top + ((y + 0.5) * r.height) / 8]
+  }
+  const press = async (sq) => {
+    const [clientX, clientY] = at(sq)
+    const o = { clientX, clientY, bubbles: true, cancelable: true, button: 0, buttons: 1 }
+    board().dispatchEvent(new MouseEvent('mousedown', o))
+    await wait(15)
+    document.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 }))
+    await wait(15)
+  }
+  /** the pieces on the board as square to piece, read off the screen */
+  const pieces = () => {
+    const out = {}
+    for (const p of board().querySelectorAll('piece:not(.ghost):not(.fading)')) out[squareOf(p)] = p.classList[1][0].replace('k', 'x') + p.classList[0][0] + p.classList[1]
+    return out
+  }
+  const ofFen = (fen) => {
+    const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }, out = {}
+    fen.split(' ')[0].split('/').forEach((row, y) => {
+      let x = 0
+      for (const c of row) {
+        if (c >= '1' && c <= '8') { x += +c; continue }
+        const n = names[c.toLowerCase()]
+        out['abcdefgh'[x++] + (8 - y)] = n[0].replace('k', 'x') + (c < 'a' ? 'w' : 'b') + n
+      }
+    })
+    return out
+  }
+  const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k])
+  /** which puzzle is on the board: found by its position before the opponent's move */
+  const used = new Set()
+  const find = () => {
+    const now = pieces()
+    for (const p of bank.values()) if (same(ofFen(p[1]), now)) return p
+  }
+  const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
+  const tiles = () => document.querySelector('[data-testid=today]').innerText.split('/')[0].trim()
+
+  const solve = async (p, wrongFirst) => {
+    const moves = p[2].split(' ')
+    if (wrongFirst) {
+      // any legal move that isn't the answer: the king or a pawn has one nearly always, the marks on the board say which
+      const side = black() ? 'b' : 'w'
+      for (const [sq, v] of Object.entries(pieces())) {
+        if (v[1] !== side) continue
+        await press(sq)
+        const dest = [...board().querySelectorAll('square.move-dest')].map(squareOf)
+        const last = moves.length === 2
+        const to = dest.find((d) => sq + d !== moves[1].slice(0, 4) && !(last && p[4].includes('mate')))
+        if (to && !(v.endsWith('pawn') && /[18]$/.test(to))) { await press(to); break }
+        await press(sq)
+      }
+      await until('the miss', () => /Not that one|Incorrect/.test(text()) || tiles() !== solve.before, 4000)
+      await until('the board back', () => /to move/.test(text()), 4000)
+    }
+    for (let i = 1; i < moves.length; i += 2) {
+      await until('my turn', () => /to move/.test(text()), 6000)
+      await wait(30)
+      await press(moves[i].slice(0, 2))
+      await press(moves[i].slice(2, 4))
+      if (moves[i][4]) {
+        await wait(150)
+        const names = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }
+        const choice = document.querySelector(`[data-piece=${moves[i][4]}], .promo [aria-label*=${names[moves[i][4]]} i], button[aria-label*=${names[moves[i][4]]} i]`)
+        choice?.click()
+      }
+      await wait(60)
+    }
+    await until('the verdict', () => /Solved!|Failed/.test(text()), 6000)
+  }
+
+  try {
+    await log('page ' + location.href)
+    await until('the trainer', () => /Finding your level/.test(text()))
+    await load()
+    await log(`puzzles in the app: ${bank.size}`)
+    const N = window.__puzzles ?? 24
+    let known
+    for (let n = 0; n < N; n++) {
+      const p = await until('a puzzle on the board', () => /Next puzzle/.test(text()) ? null : board() && find(), 12000)
+      solve.before = tiles()
+      await until('the opponent to move', () => !same(ofFen(p[1]), pieces()), 4000)
+      if (/Weak spot|Measuring|missed this/.test(text())) throw new Error('the tactic is given away before the answer')
+      const wrong = [2, 5, 9, 12, 16].includes(n)
+      const again = used.has(p[0])
+      used.add(p[0])
+      await solve(p, wrong)
+      const t = text()
+      if (wrong !== /Failed/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
+      if (tiles() !== String(n + 1)) throw new Error(`day count is ${tiles()} after ${n + 1}`)
+      const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
+      await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${why} · ${/Level \d+/.exec(t)?.[0] ?? 'finding ' + /\d+%/.exec(t)?.[0]}`)
+      if (n === 2) await send({ shot: 'missed' })
+      if (/Level \d+/.test(t) && !known) {
+        known = n + 1
+        await send({ shot: 'level-found' })
+      }
+      if (n === N - 1) await send({ shot: 'training' })
+      if (n % 2) button('Next puzzle').click()
+      else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await until('the next one', () => !/Next puzzle/.test(text()), 5000)
+    }
+    if (!known) throw new Error('no level after ' + N)
+    const saved = await rows('puzzleAttempts')
+    const kv = (await rows('kv')).find((r) => r.id === 'puzzleRating')
+    await log(`saved: ${saved.length} tries, ${saved.filter((a) => a.solved).length} solved; rating kept ${kv.value.rating}`)
+    if (saved.length !== N) throw new Error('saved tries differ')
+    const level = /Level \d+/.exec(text())[0]
+    // away and back: the level is worked out again from what was saved
+    location.hash = '#/puzzles'
+    await until('the puzzles page', () => /Run modes/.test(text()))
+    location.hash = '#/'
+    await until('home', () => /What are we training/.test(text()))
+    await wait(500)
+    await send({ shot: 'home' })
+    location.hash = '#/train'
+    await until('the level again', () => text().includes(level))
+    await log(`back after leaving: ${level}, ${tiles()} done today`)
+    // Stockfish and the rest of the app inside the same web view
+    location.hash = '#/analysis?fen=' + encodeURIComponent('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1')
+    await until('Stockfish to find mate in 1', () => /M1|#1/.test(text()), 25000)
+    await log('Stockfish runs: mate in 1 found')
+    await log(errors.length ? 'errors: ' + errors.join('; ') : 'no page errors')
+    await send({ exit: errors.length ? 2 : 0 })
+  } catch (e) {
+    await log('FAILED ' + e.message)
+    await log('errors: ' + errors.join('; '))
+    await log(text().slice(0, 700))
+    await send({ shot: 'failed' })
+    await send({ exit: 1 })
+  }
+})()

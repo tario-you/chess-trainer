@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { db, kvGet, kvSet, put, type PuzzleAttemptRow } from '../../db/db'
 import { playUci, uid } from '../../chess/util'
 import { DEFAULT_GLICKO, updateGlicko, type Glicko } from './glicko'
+import { motifsOf } from '../train/skill'
 
 export interface Puzzle {
   id: string
@@ -176,6 +177,32 @@ export async function nextPuzzle(
   return null
 }
 
+/** Every unplayed puzzle rated within `spread` of a number, or of the nearest end of the ones there are. */
+export async function puzzlesNear(rating: number, spread = 75): Promise<Puzzle[]> {
+  const idx = await loadIndex()
+  if (!idx) return []
+  const seen = await seenPuzzles()
+  const at = Math.max(idx.min + spread, Math.min(idx.max - spread, rating))
+  lastMiss = { failed: false, seen: false }
+  const out: Puzzle[] = []
+  for (let b = bucketOf(idx, at - spread); b <= bucketOf(idx, at + spread); b += idx.step) {
+    const list = await loadBucket(b)
+    if (!list.length) lastMiss.failed = true
+    for (const p of list) {
+      if (Math.abs(p.rating - at) > spread) continue
+      if (seen.has(p.id)) lastMiss.seen = true
+      else out.push(p)
+    }
+  }
+  return out
+}
+
+/** One puzzle, played or not; `rating` says which bucket holds it. */
+export async function puzzleById(id: string, rating: number): Promise<Puzzle | null> {
+  const idx = await loadIndex()
+  return (idx && (await loadBucket(bucketOf(idx, rating))).find((p) => p.id === id)) ?? null
+}
+
 /** Same puzzle for everyone on a given day. */
 export async function dailyPuzzle(date = new Date()): Promise<Puzzle | null> {
   const idx = await loadIndex()
@@ -231,6 +258,7 @@ export async function recordAttempt(p: Puzzle, solved: boolean, mode: PuzzleAtte
       theme,
       date: Date.now(),
       ratingAfter,
+      motifs: motifsOf(p.themes),
     })
     return ratingAfter
   })
@@ -276,7 +304,7 @@ export const THEME_GROUPS: { id: 'mates' | 'tactics' | 'attack' | 'phase' | 'out
 
 export const THEMES: string[] = THEME_GROUPS.flatMap((g) => g.themes)
 
-const isRatedMode = (a: PuzzleAttemptRow) => !a.deleted && (a.mode === 'rated' || a.mode === 'theme' || a.mode === 'daily')
+const isRatedMode = (a: PuzzleAttemptRow) => !a.deleted && (a.mode === 'rated' || a.mode === 'theme' || a.mode === 'daily' || a.mode === 'train')
 
 /** Puzzles solved in a row, newest first, up to the first miss: read page by page so a long run is not capped. */
 export async function solvedRun(): Promise<number> {

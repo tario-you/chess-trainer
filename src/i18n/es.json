@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Inicio",
+    "train": "Entrenar",
     "play": "Jugar",
     "puzzles": "Puzzles",
     "learn": "Aprender",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} bot con una regla especial",
     "challengesCount_other": "{{count}} bots con reglas especiales",
     "variantsCount_one": "{{count}} variante",
-    "variantsCount_other": "{{count}} variantes"
+    "variantsCount_other": "{{count}} variantes",
+    "train": "Entrenar",
+    "trainSub": "Puzzles elegidos para ti: tus puntos débiles, a tu nivel"
   },
   "play": {
     "botsTab": "Bots",
@@ -1029,5 +1032,22 @@
       "streak3": "3 días seguidos",
       "streak7": "7 días seguidos"
     }
+  },
+  "train": {
+    "title": "Entrenamiento",
+    "level": "Nivel {{level}}",
+    "finding": "Buscando tu nivel",
+    "toNext": "{{pct}}% del camino al nivel {{level}}",
+    "levelUp": "Has llegado al nivel {{level}}",
+    "today": "Hoy",
+    "weak": "Punto débil: {{motif}}",
+    "measure": "Midiendo: {{motif}}",
+    "again": "Fallaste este el {{date}}",
+    "chance": "{{pct}}% de probabilidad",
+    "backToday": "Vuelve hoy, más tarde",
+    "backOn": "Vuelve el {{date}}",
+    "lesson": "Lección: {{motif}}",
+    "tactics": "Tus tácticas, de la más débil a la más fuerte",
+    "tacticsEmpty": "Una táctica aparece aquí después de tres puzzles."
   }
 }

@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "ホーム",
+    "train": "トレーニング",
     "play": "対局",
     "puzzles": "パズル",
     "learn": "学ぶ",
@@ -87,7 +88,9 @@
     "challengesCount_one": "特別ルールのボット {{count}} 体",
     "challengesCount_other": "特別ルールのボット {{count}} 体",
     "variantsCount_one": "バリアント {{count}} 種類",
-    "variantsCount_other": "バリアント {{count}} 種類"
+    "variantsCount_other": "バリアント {{count}} 種類",
+    "train": "トレーニング",
+    "trainSub": "あなたの弱点を、あなたのレベルで"
   },
   "play": {
     "botsTab": "ボット",
@@ -1029,5 +1032,22 @@
       "streak3": "3 日連続",
       "streak7": "7 日連続"
     }
+  },
+  "train": {
+    "title": "トレーニング",
+    "level": "レベル {{level}}",
+    "finding": "レベルを測定中",
+    "toNext": "レベル {{level}} まで {{pct}}% 達成",
+    "levelUp": "レベル {{level}} に到達しました",
+    "today": "今日",
+    "weak": "弱点：{{motif}}",
+    "measure": "測定中：{{motif}}",
+    "again": "{{date}} に間違えた問題です",
+    "chance": "正解の見込み {{pct}}%",
+    "backToday": "今日のうちにもう一度出ます",
+    "backOn": "{{date}} にもう一度出ます",
+    "lesson": "レッスン：{{motif}}",
+    "tactics": "あなたの戦術（弱い順）",
+    "tacticsEmpty": "3問解いた戦術がここに表示されます。"
   }
 }

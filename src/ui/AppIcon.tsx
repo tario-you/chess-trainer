@@ -1,5 +1,6 @@
 import {
   Archive,
+  Barbell,
   CalendarDots,
   GearSix,
   GraduationCap,
@@ -21,6 +22,7 @@ import {
 /** Section icons: one Phosphor glyph per section, shared by the navigation and the cards that lead to it. */
 const ICONS = {
   home: House,
+  train: Barbell,
   play: Horse,
   league: Ranking,
   variants: SquaresFour,

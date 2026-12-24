@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Strona główna",
+    "train": "Trening",
     "play": "Graj",
     "puzzles": "Zadania",
     "learn": "Nauka",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} bot ze specjalną zasadą",
     "challengesCount_other": "Boty ze specjalnymi zasadami: {{count}}",
     "variantsCount_one": "{{count}} wariant",
-    "variantsCount_other": "Warianty: {{count}}"
+    "variantsCount_other": "Warianty: {{count}}",
+    "train": "Trenuj",
+    "trainSub": "Zadania dobrane dla ciebie: twoje słabe punkty, na twoim poziomie"
   },
   "play": {
     "botsTab": "Boty",
@@ -1029,5 +1032,22 @@
       "streak3": "3 dni z rzędu",
       "streak7": "7 dni z rzędu"
     }
+  },
+  "train": {
+    "title": "Trening",
+    "level": "Poziom {{level}}",
+    "finding": "Szukamy twojego poziomu",
+    "toNext": "{{pct}}% drogi do poziomu {{level}}",
+    "levelUp": "Osiągnięto poziom {{level}}",
+    "today": "Dzisiaj",
+    "weak": "Słaby punkt: {{motif}}",
+    "measure": "Pomiar: {{motif}}",
+    "again": "Błąd w tym zadaniu: {{date}}",
+    "chance": "{{pct}}% szans",
+    "backToday": "Wróci dziś później",
+    "backOn": "Wróci {{date}}",
+    "lesson": "Lekcja: {{motif}}",
+    "tactics": "Twoje motywy, od najsłabszego",
+    "tacticsEmpty": "Motyw pojawia się tu po trzech zadaniach."
   }
 }

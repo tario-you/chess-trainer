@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Ana Sayfa",
+    "train": "Antrenman",
     "play": "Oyna",
     "puzzles": "Bulmacalar",
     "learn": "Öğren",
@@ -87,7 +88,9 @@
     "challengesCount_one": "Özel kurallı {{count}} bot",
     "challengesCount_other": "Özel kurallı {{count}} bot",
     "variantsCount_one": "{{count}} varyant",
-    "variantsCount_other": "{{count}} varyant"
+    "variantsCount_other": "{{count}} varyant",
+    "train": "Antrenman yap",
+    "trainSub": "Senin için seçilen bulmacalar: zayıf yönlerin, senin seviyende"
   },
   "play": {
     "botsTab": "Botlar",
@@ -1029,5 +1032,22 @@
       "streak3": "Art arda 3 gün",
       "streak7": "Art arda 7 gün"
     }
+  },
+  "train": {
+    "title": "Antrenman",
+    "level": "Seviye {{level}}",
+    "finding": "Seviyen bulunuyor",
+    "toNext": "Seviye {{level}} yolunun %{{pct}} kadarı tamam",
+    "levelUp": "Seviye {{level}} oldun",
+    "today": "Bugün",
+    "weak": "Zayıf yön: {{motif}}",
+    "measure": "Ölçülüyor: {{motif}}",
+    "again": "Bunu {{date}} tarihinde kaçırdın",
+    "chance": "%{{pct}} şans",
+    "backToday": "Bugün tekrar gelecek",
+    "backOn": "{{date}} tarihinde tekrar gelecek",
+    "lesson": "Ders: {{motif}}",
+    "tactics": "Taktiklerin, en zayıftan başlayarak",
+    "tacticsEmpty": "Bir taktik üç bulmacadan sonra burada görünür."
   }
 }

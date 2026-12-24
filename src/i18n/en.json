@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Home",
+    "train": "Train",
     "play": "Play",
     "puzzles": "Puzzles",
     "learn": "Learn",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} bot with a special rule",
     "challengesCount_other": "{{count}} bots with special rules",
     "variantsCount_one": "{{count}} variant",
-    "variantsCount_other": "{{count}} variants"
+    "variantsCount_other": "{{count}} variants",
+    "train": "Train",
+    "trainSub": "Puzzles picked for you: your weak spots, at your level"
   },
   "play": {
     "botsTab": "Bots",
@@ -1029,5 +1032,22 @@
       "streak3": "3 days in a row",
       "streak7": "7 days in a row"
     }
+  },
+  "train": {
+    "title": "Training",
+    "level": "Level {{level}}",
+    "finding": "Finding your level",
+    "toNext": "{{pct}}% of the way to level {{level}}",
+    "levelUp": "You reached level {{level}}",
+    "today": "Today",
+    "weak": "Weak spot: {{motif}}",
+    "measure": "Measuring: {{motif}}",
+    "again": "You missed this one on {{date}}",
+    "chance": "{{pct}}% chance",
+    "backToday": "It comes back later today",
+    "backOn": "It comes back on {{date}}",
+    "lesson": "Lesson: {{motif}}",
+    "tactics": "Your tactics, weakest first",
+    "tacticsEmpty": "A tactic shows up here after three puzzles."
   }
 }

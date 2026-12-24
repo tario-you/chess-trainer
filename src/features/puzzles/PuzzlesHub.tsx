@@ -55,7 +55,7 @@ export default function PuzzlesHub() {
       db.puzzleAttempts
         .orderBy('date')
         .reverse()
-        .filter((a) => !a.deleted && (a.mode === 'rated' || a.mode === 'theme' || a.mode === 'daily'))
+        .filter((a) => !a.deleted && (a.mode === 'rated' || a.mode === 'theme' || a.mode === 'daily' || a.mode === 'train'))
         .limit(HISTORY_FULL + 1)
         .toArray(),
     [],
@@ -92,6 +92,8 @@ export default function PuzzlesHub() {
     <div className="mx-auto max-w-4xl pb-8">
       <PageHeader title={t('puzzles.title')} />
       <div className="grid gap-3 px-4 lg:px-6">
+        <ModeRow to="/train" icon={<AppIcon name="train" size={24} />} title={t('home.train')} sub={t('home.trainSub')} />
+
         <ModeRow
           to="/puzzles/rated"
           icon={<AppIcon name="puzzles" size={24} />}
@@ -174,7 +176,7 @@ export default function PuzzlesHub() {
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-ui font-semibold">
-                        {a.mode === 'daily' ? t('puzzles.daily') : a.mode === 'theme' && a.theme ? t(`themes.${a.theme}`, a.theme) : t('puzzles.rated')}
+                        {a.mode === 'daily' ? t('puzzles.daily') : (a.mode === 'theme' || a.mode === 'train') && a.theme ? t(`themes.${a.theme}`, a.theme) : t('puzzles.rated')}
                       </div>
                       <div className="tabular text-sm text-fg-3">
                         {t('puzzles.difficulty', { rating: a.rating })} · {when(a)}

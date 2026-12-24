@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "Inizio",
+    "train": "Allenati",
     "play": "Gioca",
     "puzzles": "Problemi",
     "learn": "Impara",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} bot con una regola speciale",
     "challengesCount_other": "{{count}} bot con regole speciali",
     "variantsCount_one": "{{count}} variante",
-    "variantsCount_other": "{{count}} varianti"
+    "variantsCount_other": "{{count}} varianti",
+    "train": "Allenati",
+    "trainSub": "Problemi scelti per te: i tuoi punti deboli, al tuo livello"
   },
   "play": {
     "botsTab": "Bot",
@@ -1029,5 +1032,22 @@
       "streak3": "3 giorni di fila",
       "streak7": "7 giorni di fila"
     }
+  },
+  "train": {
+    "title": "Allenamento",
+    "level": "Livello {{level}}",
+    "finding": "Ricerca del tuo livello",
+    "toNext": "{{pct}}% della strada verso il livello {{level}}",
+    "levelUp": "Hai raggiunto il livello {{level}}",
+    "today": "Oggi",
+    "weak": "Punto debole: {{motif}}",
+    "measure": "Misurazione: {{motif}}",
+    "again": "Hai sbagliato questo il {{date}}",
+    "chance": "{{pct}}% di probabilità",
+    "backToday": "Torna più tardi oggi",
+    "backOn": "Torna il {{date}}",
+    "lesson": "Lezione: {{motif}}",
+    "tactics": "Le tue tattiche, dalla più debole",
+    "tacticsEmpty": "Una tattica compare qui dopo tre problemi."
   }
 }

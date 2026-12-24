@@ -7,6 +7,7 @@ import { PieceIcon } from '../../board/PieceIcon'
 import { Board } from '../../board/Board'
 import { EmptyState, ErrorNotice, LinkCard, LinkRow, Panel, RowChevron, SectionTitle, Skeleton, SkeletonRows, SkeletonText, useNow } from '../../ui/kit'
 import { Logo } from '../../ui/Logo'
+import { AppIcon } from '../../ui/AppIcon'
 import { db, kvGet } from '../../db/db'
 import { gamesSince, useRecentGames } from '../../db/games'
 import { dailyPuzzle, getPuzzleRating, puzzleStartFen, solverColor, type Puzzle } from '../puzzles/puzzlesData'
@@ -72,6 +73,10 @@ export function Home() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid content-start gap-3">
+          <div className={CARD_ITEM}>
+            <LinkRow to="/train" size="hero" icon={<AppIcon name="train" size={50} weight="fill" />} title={t('home.train')} sub={t('home.trainSub')} />
+          </div>
+
           <div className={CARD_ITEM}>
             <LinkRow to="/play" size="hero" icon={<PieceIcon piece="n" color="w" size={50} />} title={t('home.playBot')} sub={t('home.playBotSub')} />
           </div>

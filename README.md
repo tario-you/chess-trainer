@@ -1,3 +1,9 @@
+> **This copy adds a trainer.** Train rates each tactic separately, picks the next puzzle from your weak ones at a
+> difficulty you solve three times in four, brings missed puzzles back the same day and after 1, 7 and 30 days, and
+> gives you a level that follows from it. Code: `src/features/train/`; how well it reads a player: `bun scripts/simulate-trainer.ts`.
+> Mac app: `bash mac/build.sh` puts it in `~/Applications`, and `bash mac/check.sh` plays it off screen.
+> Everything else is [Open Chess](https://github.com/jupiutrera/open-chess) (GPL-3.0); `git pull upstream main` brings its updates.
+
 <div align="center">
 
 <img src="public/icon-512.png" width="112" alt="Open Chess" />

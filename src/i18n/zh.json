@@ -1,6 +1,7 @@
 {
   "nav": {
     "home": "首页",
+    "train": "训练",
     "play": "对局",
     "puzzles": "谜题",
     "learn": "学习",
@@ -87,7 +88,9 @@
     "challengesCount_one": "{{count}} 个特殊规则机器人",
     "challengesCount_other": "{{count}} 个特殊规则机器人",
     "variantsCount_one": "{{count}} 种变体",
-    "variantsCount_other": "{{count}} 种变体"
+    "variantsCount_other": "{{count}} 种变体",
+    "train": "训练",
+    "trainSub": "为你挑选的谜题：针对弱项，难度正好"
   },
   "play": {
     "botsTab": "机器人",
@@ -1029,5 +1032,22 @@
       "streak3": "连续 3 天",
       "streak7": "连续 7 天"
     }
+  },
+  "train": {
+    "title": "训练",
+    "level": "{{level}} 级",
+    "finding": "正在测定你的等级",
+    "toNext": "距 {{level}} 级已完成 {{pct}}%",
+    "levelUp": "你升到了 {{level}} 级",
+    "today": "今天",
+    "weak": "弱项：{{motif}}",
+    "measure": "正在测试：{{motif}}",
+    "again": "你在 {{date}} 做错过这题",
+    "chance": "胜算 {{pct}}%",
+    "backToday": "今天稍后会再出现",
+    "backOn": "{{date}} 会再出现",
+    "lesson": "课程：{{motif}}",
+    "tactics": "你的战术，从最弱开始",
+    "tacticsEmpty": "每种战术做满三题后会显示在这里。"
   }
 }
