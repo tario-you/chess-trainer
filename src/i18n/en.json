@@ -14,8 +14,10 @@
     "more": "More",
     "main": "Main",
     "skip": "Skip to content",
-    "hideSidebars": "Hide sidebars",
-    "showSidebars": "Show sidebars"
+    "hideMenu": "Hide menu",
+    "showMenu": "Show menu",
+    "hidePanel": "Hide panel",
+    "showPanel": "Show panel"
   },
   "common": {
     "white": "White",

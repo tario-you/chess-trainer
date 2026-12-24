@@ -1,14 +1,15 @@
 #!/bin/bash
 # Plays the built web files in the real web view, unseen and silent: bash mac/check.sh [pictures folder]
 # Four windows at once, each an app of its own with its own storage: the trainer, the puzzle screens, the other
-# boards, and progress on GitHub (on the branch "check" of chess-progress, removed again). ONLY="play keys" picks some.
+# boards, and progress on GitHub (on the branch "check" of chess-progress, removed again). ONLY="play keys" picks some,
+# STEP="Each sidebar" one screen of keys and rest.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-mac/build/shots}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 bin="mac/build/check-bin"
 # no question of a check reaches the real one
 export CHECK_CLAUDE="$PWD/mac/check-claude.sh"
-swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/progress.swift mac/explain.swift mac/check.swift -o "$bin" || exit 1
+[ -x "$bin" ] || { echo "build first: INSTALL=0 bash mac/build.sh"; exit 1; }
 ready() { # name: an app of its own, as on a first launch
   local app="mac/build/Check-$1.app" id="com.tarioyou.openchess.check.$1"
   rm -rf "$app"; mkdir -p "$app/Contents/MacOS"

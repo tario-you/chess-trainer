@@ -53,8 +53,10 @@ export interface Settings {
   /** darker accent and danger colours so white text meets WCAG AA */
   highContrast: boolean
   haptics: boolean
-  /** both sidebars hidden: the board alone */
-  focus: boolean
+  /** the menu on the left hidden */
+  noMenu: boolean
+  /** the panel right of the board hidden */
+  noPanel: boolean
   reviewDepth: number
   assist: AssistSettings
   /** optional personal token: the Lichess opening explorer requires one */
@@ -87,7 +89,8 @@ export const useSettings = create<Settings>()(
       animation: true,
       highContrast: false,
       haptics: true,
-      focus: false,
+      noMenu: false,
+      noPanel: false,
       reviewDepth: 14,
       assist: { eval: false, threats: false, suggest: false, feedback: true, engine: false },
       lichessToken: '',
@@ -96,8 +99,12 @@ export const useSettings = create<Settings>()(
     {
       name: 'oc-settings',
       // v1 added the 'system' theme; older saves need no change, merge validates them all
-      version: 1,
-      migrate: (persisted) => persisted as Settings,
+      version: 2,
+      // one switch used to hide both sidebars
+      migrate: (persisted) => {
+        const { focus, ...s } = persisted as Settings & { focus?: boolean }
+        return (focus ? { ...s, noMenu: true, noPanel: true } : s) as Settings
+      },
       merge: (persisted, current) => mergeSettings(persisted, current),
     },
   ),

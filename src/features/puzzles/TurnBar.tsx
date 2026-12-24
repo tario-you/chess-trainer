@@ -47,10 +47,10 @@ export function TurnBar({ color, tone = 'turn', title, sub, children }: { color:
   )
 }
 
-/** The bar of a puzzle. With the sidebars hidden it also says why and holds the buttons the panel had. */
-export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points, skills, ex }: { pz: PuzzleState; onPrev?: (() => void) | null; ex?: Explainer | null; /** the panel stays when the sidebars go, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
+/** The bar of a puzzle. With the panel hidden it also says why and holds the buttons the panel had. */
+export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points, skills, ex }: { pz: PuzzleState; onPrev?: (() => void) | null; ex?: Explainer | null; /** the panel cannot be hidden, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
   const { t, i18n } = useTranslation()
-  const alone = useSettings((s) => s.focus) && !withPanel
+  const alone = useSettings((s) => s.noPanel) && !withPanel
   const { status, end, trial, solverColor: color } = pz
   // nothing on the board yet, so no side to name
   if (!pz.steps.length) return <div className="h-14 rounded-ui-lg bg-panel" />

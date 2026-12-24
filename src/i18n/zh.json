@@ -14,8 +14,10 @@
     "more": "更多",
     "main": "主导航",
     "skip": "跳到主要内容",
-    "hideSidebars": "隐藏侧栏",
-    "showSidebars": "显示侧栏"
+    "hideMenu": "隐藏菜单",
+    "showMenu": "显示菜单",
+    "hidePanel": "隐藏右侧栏",
+    "showPanel": "显示右侧栏"
   },
   "common": {
     "white": "白方",

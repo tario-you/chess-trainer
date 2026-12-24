@@ -22,7 +22,7 @@
   /** the screens this window goes through: the puzzles, or the rest; both when not split */
   let group = 'puzzles'
   const check = async (name, f) => {
-    if (window.__part && window.__part !== group) return
+    if (window.__step ? !new RegExp(window.__step, 'i').test(name) : window.__part && window.__part !== group) return
     try {
       await f()
       boards++
@@ -316,6 +316,37 @@
       await wait(300)
       if (!(await meaning('Intermezzo')).startsWith('Intermezzo. A surprise move')) throw new Error('intermezzo is not explained')
     })
+    await check('Each sidebar by itself', async () => {
+      await go('/train')
+      await until('a puzzle', () => board() && document.querySelector('.panel-button'))
+      await wait(500)
+      const w = (q) => document.querySelector(q)?.getBoundingClientRect().width || 0
+      const state = () => `${w('nav') ? 'menu' : ''}+${w('.bl-side') ? 'panel' : ''}`
+      const press = async (label, want, shot) => {
+        const was = w('main cg-board')
+        const el = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === label || b.getAttribute('aria-label') === label)
+        if (!el) throw new Error('no button ' + label)
+        const r = el.getBoundingClientRect()
+        if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') !== el) throw new Error(label + ' is covered')
+        const side = document.querySelector('.bl-side').getBoundingClientRect()
+        if (/panel/.test(label) && side.width && r.left < side.right) throw new Error(`${label} is over the panel: ${r.left} < ${side.right}`)
+        el.click()
+        await until(`${label}: ${want}`, () => state() === want, 1500)
+        await wait(300)
+        if (shot) await send({ shot })
+        const now = w('main cg-board')
+        if (/Hide/.test(label) ? now < was : now > was) throw new Error(`${label}: the board went from ${was} to ${now}`)
+      }
+      if (state() !== 'menu+panel') throw new Error('starts as ' + state())
+      await press('Hide panel', 'menu+', 'side-menu')
+      await press('Show panel', 'menu+panel')
+      await press('Hide menu', '+panel', 'side-panel')
+      await press('Hide panel', '+', 'side-none')
+      await press('Show menu', 'menu+')
+      await press('Hide menu', '+')
+      await press('Show panel', '+panel')
+      await press('Show menu', 'menu+panel', 'side-both')
+    })
     await check('Both sidebars hidden', async () => {
       await go('/train')
       await wait(700)
@@ -324,7 +355,7 @@
       const wide = () => board().getBoundingClientRect().width
       let p = await choice()
       const was = wide()
-      ;[...document.querySelectorAll('nav button')].find((b) => /Hide sidebars/.test(b.innerText)).click()
+      await strike('Z')
       await until('both gone', () => !nav() && !panel(), 1500)
       if (wide() <= was) throw new Error(`the board is ${wide()} wide, it was ${was}`)
       await wait(1200)
@@ -363,12 +394,12 @@
       await until('both back', () => nav() && panel(), 1500)
       await strike('Z')
       await until('both gone again', () => !nav() && !panel(), 1500)
-      if (!JSON.parse(localStorage['oc-settings']).state.focus) throw new Error('the choice is not kept')
+      if (!JSON.parse(localStorage['oc-settings']).state.noPanel) throw new Error('the choice is not kept')
       // where the panel is the screen, it stays
       await go('/lessons/forks')
       await until('the lesson and its text', () => /knight/i.test(text()) && !nav() && panel())
-      document.querySelector('[aria-label="Show sidebars"]').click()
-      await until('both back by the button', () => nav() && panel(), 1500)
+      await strike('Z')
+      await until('both back', () => nav() && panel(), 1500)
     })
     for (const path of ['/puzzles/rated', '/puzzles/daily', '/puzzles/rated?theme=fork'])
       await check(path, async () => {

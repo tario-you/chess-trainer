@@ -692,7 +692,7 @@ cg-board square[class*='mark-'] {
       360px,
       min(
         calc(100dvh - var(--inset-top) - 2 * var(--pad) - var(--bars) * var(--bar) - var(--turns) * var(--turn)),
-        /* 12px: the scrollbar gutter <main> keeps; --gutter: room for the button that brings the sidebars back */
+        /* 12px: the scrollbar gutter <main> keeps; --gutter: room for the button that brings the menu back */
         calc(100vw - var(--rail, 168px) - 12px - var(--side) - var(--gap) - 2 * var(--pad) - var(--evalw) - 2 * var(--gutter, 0px))
       )
     );
@@ -721,23 +721,42 @@ cg-board square[class*='mark-'] {
     --side: 420px;
   }
 }
-/* Both sidebars hidden: the board takes their place */
+/* A sidebar hidden: the board takes its place */
 @media (min-width: 1024px) {
-  [data-focus] {
+  [data-no-menu] {
     --rail: 0px;
     --gutter: 44px;
   }
-  [data-focus] .board-layout:not([data-keep-side]) {
+  [data-no-panel] .board-layout:not([data-keep-side]) {
     --side: 0px;
     --gap: 0px;
     grid-template-columns: auto;
   }
-  [data-focus] .board-layout:not([data-keep-side]) .bl-side {
+  [data-no-panel] .board-layout:not([data-keep-side]) .bl-side {
     display: none;
   }
 }
 
-/* the explanation with both sidebars hidden: beside the board, over its edge on a narrow window */
+/* it hides the panel right of the board, from the margin beside it */
+.panel-button {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .panel-button {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    right: 1px;
+    bottom: 14px;
+    z-index: var(--z-nav);
+    width: 26px;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+  }
+}
+
+/* the explanation with the panel hidden: beside the board, over its edge on a narrow window */
 .explain-card {
   position: fixed;
   z-index: var(--z-nav);

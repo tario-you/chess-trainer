@@ -82,7 +82,7 @@ extension App {
         config.userContentController.addUserScript(WKUserScript(source: mute, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let file = URL(fileURLWithPath: CommandLine.arguments[1])
         let script = try! [file.deletingLastPathComponent().appendingPathComponent("check-tools.js"), file].map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: ";\n")
-        let part = "window.__part = '\(ProcessInfo.processInfo.environment["PART"] ?? "")';"
+        let part = "window.__part = '\(ProcessInfo.processInfo.environment["PART"] ?? "")'; window.__step = '\(ProcessInfo.processInfo.environment["STEP"] ?? "")';"
         config.userContentController.addUserScript(WKUserScript(source: part, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     }

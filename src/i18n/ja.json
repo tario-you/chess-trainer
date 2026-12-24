@@ -13,9 +13,7 @@
     "settings": "設定",
     "more": "その他",
     "main": "メイン",
-    "skip": "本文へスキップ",
-    "hideSidebars": "サイドバーを隠す",
-    "showSidebars": "サイドバーを表示"
+    "skip": "本文へスキップ"
   },
   "common": {
     "white": "白",

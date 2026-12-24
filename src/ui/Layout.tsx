@@ -42,20 +42,20 @@ function useInstantThemeSwitch() {
   }, [])
 }
 
-/** Both sidebars, there or gone: the button, or Z as on Lichess (its zen mode). Kept from one launch to the next. */
-function useFocus(): [boolean, () => void] {
-  const focus = useSettings((s) => s.focus)
-  const toggle = () => useSettings.setState((s) => ({ focus: !s.focus }))
+/** Z, as on Lichess (its zen mode): both sidebars away, or back. Each has its own button as well. */
+function useZen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (letterOf(e) !== 'z' || e.repeat || takesLetters(e.target) || overlayOpen()) return
       e.preventDefault()
-      toggle()
+      useSettings.setState((s) => {
+        const hide = !(s.noMenu && s.noPanel)
+        return { noMenu: hide, noPanel: hide }
+      })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  return [focus, toggle]
 }
 
 export function Layout() {
@@ -65,7 +65,10 @@ export function Layout() {
   const main = useRef<HTMLElement>(null)
   useRouteChange(main)
   useInstantThemeSwitch()
-  const [focus, toggleFocus] = useFocus()
+  useZen()
+  const noMenu = useSettings((s) => s.noMenu)
+  const noPanel = useSettings((s) => s.noPanel)
+  const toggleMenu = () => useSettings.setState({ noMenu: !noMenu })
 
   const more = useMoreSheet(location.pathname)
   const inMore = mobileMore.some((i) => i.to === current)
@@ -82,7 +85,7 @@ export function Layout() {
   }
 
   return (
-    <div className="flex h-full pt-[var(--inset-top)]" data-focus={focus || undefined}>
+    <div className="flex h-full pt-[var(--inset-top)]" data-no-menu={noMenu || undefined} data-no-panel={noPanel || undefined}>
       <Terms />
       <a
         href="#main"
@@ -93,15 +96,15 @@ export function Layout() {
       </a>
 
       {/* Desktop rail */}
-      {focus && (
-        // where the button that hid them was
+      {noMenu && (
+        // where the button that hid it was
         <div className="fixed bottom-2 left-1 z-(--z-nav) hidden lg:block">
-          <button className="btn btn-ghost btn-icon" onClick={toggleFocus} aria-label={t('nav.showSidebars')} title={`${t('nav.showSidebars')} (Z)`}>
+          <button className="btn btn-ghost btn-icon" onClick={toggleMenu} aria-label={t('nav.showMenu')} title={t('nav.showMenu')}>
             <SidebarSimple size={22} weight="bold" />
           </button>
         </div>
       )}
-      <nav className={`hidden w-[168px] shrink-0 flex-col overflow-y-auto bg-rail py-3 ${focus ? '' : 'lg:flex'}`} aria-label={t('nav.main')}>
+      <nav className={`hidden w-[168px] shrink-0 flex-col overflow-y-auto bg-rail py-3 ${noMenu ? '' : 'lg:flex'}`} aria-label={t('nav.main')}>
         <Link to="/" className="mb-2 flex items-center gap-2 px-3 py-2">
           <Logo size={30} />
           <span className="whitespace-nowrap text-lg font-extrabold">Open Chess</span>
@@ -115,11 +118,10 @@ export function Layout() {
           ))}
           <button
             className="rail-item mx-2 flex h-10 w-[calc(100%-1rem)] items-center gap-3 rounded-ui px-3 text-left text-ui leading-4 font-semibold text-fg-2 hover:bg-raise/60 hover:text-fg"
-            onClick={toggleFocus}
-            title={`${t('nav.hideSidebars')} (Z)`}
+            onClick={toggleMenu}
           >
             <SidebarSimple size={22} weight="bold" className="shrink-0" />
-            <span className="min-w-0">{t('nav.hideSidebars')}</span>
+            <span className="min-w-0">{t('nav.hideMenu')}</span>
           </button>
         </div>
       </nav>

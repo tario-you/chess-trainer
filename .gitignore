@@ -18,3 +18,5 @@ playwright-report
 dev-dist
 todo.md
 mac/build/
+mac/kept
+mac/shots
