@@ -159,14 +159,9 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
             <div role="status">
               {card && result === 'right' && <TrainerStatus size="md" tone="right" title={t('openings.rightRep')} sub={whyText} />}
               {card && flashing && <PuzzleCoach pz={pz} />}
-              {card && !flashing && (result === 'wrong' || result === 'fixed') && (
-                <TrainerStatus
-                  size="md"
-                  tone="wrong"
-                  motion={result === 'wrong' ? 'shake' : null}
-                  title={t('openings.wrongRep', { san: card.san })}
-                  sub={result === 'wrong' ? t('openings.playShown') : whyText}
-                />
+              {card && result === 'fixed' && <TrainerStatus size="md" tone="right" title={t('puzzles.moveRight', { san: card.san })} sub={whyText} />}
+              {card && !flashing && result === 'wrong' && (
+                <TrainerStatus size="md" tone="wrong" title={t('openings.wrongRep', { san: card.san })} sub={t('openings.playShown')} />
               )}
             </div>
             {/* the rest of the line names the answer, so it waits for one */}

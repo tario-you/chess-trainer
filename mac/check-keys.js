@@ -247,26 +247,36 @@
     await check('A goal met against the engine', async () => {
       await go('/lessons/rule-of-the-square')
       for (const [i, m] of ['e3d4', 'a4a5'].entries()) {
-        await until('my piece', () => text().includes(`Step ${i + 1} of 3`) && pieces()[m.slice(0, 2)] && !button('Hint')?.disabled)
+        // the pawn stands on a4 in both steps: the black king tells which board is up
+        await until('my piece', () => text().includes(`Step ${i + 1} of 3`) && pieces()[['e3', 'f5'][i]] && button('Hint'))
+        await wait(300)
         await move(m)
         await click('Next')
       }
       await until('the practice', () => pieces().f3 && pieces().c4)
-      const far = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1]))
-      for (let i = 0; i < 12 && !/Goal achieved/.test(text()); i++) {
-        const find = (kind) => Object.entries(pieces()).find(([, v]) => v.slice(1) === kind)?.[0]
-        await press(await until('my turn', () => find('bking')))
-        const to = await until('its moves', () => (marked('move-dest').length ? marked('move-dest').map((el) => el.cgKey) : null), 8000)
-        const pawn = find('wpawn')
-        const was = placed()
-        // the pawn itself, or else the way to where it will be two moves on
-        const ahead = pawn[0] + Math.min(8, Number(pawn[1]) + 2)
-        await press(to.includes(pawn) ? pawn : to.sort((a, b) => far(a, ahead) - far(b, ahead))[0])
-        await changed(was, 'my move')
-        const mine = placed()
-        await until('the reply', () => /Goal achieved/.test(text()) || placed() !== mine, 8000)
-        await wait(250)
+      // Black's moves come from a Stockfish of the check's own
+      const engine = new Worker('stockfish/stockfish-19-lite-single.js')
+      const best = () => {
+        const on = Object.fromEntries(Object.entries(pieces()).map(([sq, v]) => [sq, { wking: 'K', bking: 'k', wpawn: 'P' }[v.slice(1)]]))
+        const rows = [8, 7, 6, 5, 4, 3, 2, 1].map((n) => [...'abcdefgh'].map((f) => on[f + n] ?? '1').join('').replace(/1+/g, (x) => x.length))
+        return new Promise((ok) => {
+          engine.onmessage = (e) => e.data.startsWith('bestmove') && ok(e.data.split(' ')[1])
+          engine.postMessage(`position fen ${rows.join('/')} b - - 0 1`)
+          engine.postMessage('go movetime 300')
+        })
       }
+      for (let i = 0; i < 14; i++) {
+        await until('my turn', () => /Goal achieved/.test(text()) || button('Hint'), 8000)
+        if (/Goal achieved/.test(text())) break
+        await wait(350)
+        const m = await best()
+        const was = placed()
+        await move(m)
+        await changed(was, 'my move ' + m)
+        await wait(150)
+      }
+      engine.terminate()
+      if (document.querySelector('[data-testid=slip]')) throw new Error('a best move is called wrong')
       if (!/Goal achieved!\s+A draw: too few pieces/.test(text())) throw new Error('the goal is met without its reason')
       await send({ shot: 'practice-held' })
     })
@@ -293,7 +303,7 @@
       if (!arrows().includes('#ffaa00')) throw new Error('the right move is not shown in yellow: ' + arrows())
       await move('g1f3')
       await until('Next', () => button('Next'))
-      if (!/It brings the knight on f3 into the game/.test(text())) throw new Error('the card does not say why its move is right')
+      if (!/Nf3 is correct\s+It brings the knight on f3 into the game/.test(text())) throw new Error('the card does not say why its move is right')
       await send({ shot: 'card-right' })
       await walk(3)
     })
