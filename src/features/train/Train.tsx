@@ -14,9 +14,10 @@ import { StatusBlock } from '../puzzles/PuzzleCoach'
 import { NoPuzzles } from '../puzzles/NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from '../puzzles/PuzzleBoard'
 import { COMEBACK, pickNext, type Pick } from './pick'
-import { learn, motifRows, motifsOf, placed, placement, rating, skillFrom, toNextLevel, type Skill } from './skill'
+import { learn, motifRating, motifRows, motifsOf, placed, placement, rating, skillFrom, toNextLevel, type Skill } from './skill'
 import { recordTraining } from './record'
 import { useGithub } from '../../sync/github'
+import { useRoom } from '../../ui/useRoom'
 
 /** Puzzles in a day's training. More can be done; this is where the day is full. */
 const DAY_GOAL = 20
@@ -44,6 +45,8 @@ interface Result {
   solved: boolean
   /** how much the rating moved; null for a puzzle seen before, which is practice */
   delta: number | null
+  /** how much each of its tactics moved */
+  moved: Record<string, number>
   levelUp: boolean
   /** when it comes back; null when it doesn't */
   back: number | null
@@ -87,15 +90,15 @@ export default function Train() {
   }, [next])
 
   const puzzle = pick?.puzzle ?? null
-  /** The first try decides: a miss counts when it happens, whatever is found afterwards. */
+  /** The first try decides: a miss counts when it happens, whatever is found afterwards; the solution asked for is one too. */
   const record = (solved: boolean) => {
     const s = skill.current
     if (!puzzle || !s || recorded.current) return
     recorded.current = true
     const fresh = !attempts.current.some((a) => a.puzzleId === puzzle.id)
     const now = Date.now()
-    const before = { rating: rating(s), level: s.level }
     const motifs = motifsOf(puzzle.themes)
+    const was = { rating: rating(s), level: s.level, motifs: motifs.map((m) => motifRating(s, m)) }
     if (fresh) learn(s, puzzle.rating, motifs, solved, now)
     const row = recordTraining(puzzle, { solved, motifs, theme: pick?.motif, date: now, skill: fresh ? s : null })
     attempts.current.push(row)
@@ -104,14 +107,17 @@ export default function Train() {
     const plan = missed < 0 ? null : mistakeSchedule(mine.slice(missed), now, 'train', COMEBACK)
     setResult({
       solved,
-      delta: fresh ? rating(s) - before.rating : null,
-      levelUp: before.level > 0 && s.level > before.level,
+      delta: fresh ? rating(s) - was.rating : null,
+      moved: fresh ? Object.fromEntries(motifs.map((m, i) => [m, motifRating(s, m) - was.motifs[i]])) : {},
+      levelUp: was.level > 0 && s.level > was.level,
       back: plan && plan.status !== 'mastered' ? plan.due : null,
     })
   }
 
-  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: (solved) => solved && record(true) })
+  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: record })
   const done = pz.status === 'solved' || pz.status === 'failed'
+  // on a page too short for all of it: the tactics go first, then the day, and only a very long solution asks for more
+  const panel = useRoom<HTMLElement>()
 
   if (empty)
     return (
@@ -133,7 +139,7 @@ export default function Train() {
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       side={
-        <Panel className="flex flex-col overflow-y-auto">
+        <Panel ref={panel} className="flex flex-col overflow-y-auto">
           <div className="border-b border-line p-4">
             {s && <Level skill={s} result={result} />}
           </div>
@@ -142,7 +148,7 @@ export default function Train() {
 
           {/* what was asked is said afterwards: naming the tactic first would give it away */}
           {puzzle && pick && done && (
-            <div className="space-y-1 px-4 pb-4 text-ui text-fg-2" data-testid="why">
+            <div className="space-y-1 px-4 pb-4 text-ui text-fg-2" data-testid="why" data-drop={-1}>
               <p className="font-semibold text-fg">
                 {pick.why === 'again' && firstMiss
                   ? t('train.again', { date: date.format(firstMiss.date) })
@@ -173,7 +179,7 @@ export default function Train() {
               </Link>
             )}
           </PuzzleActions>
-          {s && <Tactics skill={s} />}
+          {s && <Tactics skill={s} moved={result?.moved} />}
         </Panel>
       }
     />
@@ -205,20 +211,25 @@ function Level({ skill, result }: { skill: Skill; result: Result | null }) {
           </span>
         )}
       </div>
-      <ProgressBar value={share} className="mt-3" label={known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : t('train.finding')} />
-      <p className="tabular mt-1.5 text-sm text-fg-3" role="status">
-        {result?.levelUp ? t('train.levelUp', { level: skill.level }) : known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : `${Math.round(share * 100)}%`}
-      </p>
+      <div data-drop={-2}>
+        <ProgressBar value={share} className="mt-3" label={known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : t('train.finding')} />
+        <p className="tabular mt-1.5 text-sm text-fg-3" role="status">
+          {result?.levelUp ? t('train.levelUp', { level: skill.level }) : known ? t('train.toNext', { level: skill.level + 1, pct: Math.floor(share * 100) }) : `${Math.round(share * 100)}%`}
+        </p>
+      </div>
     </>
   )
 }
 
-/** The day's puzzles as a row of squares: solved, missed, the one on the board and the ones to go. */
+/**
+ * The day's puzzles as squares: solved, missed, the one on the board and the ones to go. Always the same two rows:
+ * past the goal the oldest row gives way, and the count beside the title keeps the total.
+ */
 function Today({ rows, waiting }: { rows: PuzzleAttemptRow[]; waiting: boolean }) {
   const { t } = useTranslation()
-  const count = Math.max(DAY_GOAL, Math.ceil((rows.length + (waiting ? 1 : 0)) / TILES_PER_ROW) * TILES_PER_ROW)
+  const past = Math.max(0, Math.ceil((rows.length + (waiting ? 1 : 0) - DAY_GOAL) / TILES_PER_ROW)) * TILES_PER_ROW
   return (
-    <div className="border-b border-line p-4">
+    <div className="border-b border-line p-4" data-drop={0}>
       <div className="mb-2 flex items-baseline justify-between">
         <SectionTitle>{t('train.today')}</SectionTitle>
         <span className="tabular text-sm text-fg-3" data-testid="today">
@@ -226,7 +237,8 @@ function Today({ rows, waiting }: { rows: PuzzleAttemptRow[]; waiting: boolean }
         </span>
       </div>
       <ol className="grid grid-cols-10 gap-1.5">
-        {Array.from({ length: count }, (_, i) => {
+        {Array.from({ length: DAY_GOAL }, (_, n) => {
+          const i = past + n
           const a = rows[i]
           const here = waiting && i === rows.length
           const look = a ? (a.solved ? 'bg-accent text-black' : 'bg-danger text-white') : here ? 'bg-raise-2 ring-2 ring-accent' : 'bg-raise'
@@ -241,26 +253,30 @@ function Today({ rows, waiting }: { rows: PuzzleAttemptRow[]; waiting: boolean }
   )
 }
 
-/** Every measured tactic against the player's own level. */
-function Tactics({ skill }: { skill: Skill }) {
+/** The weakest tactics, as many as the page has room for, and what this puzzle did to them. */
+function Tactics({ skill, moved }: { skill: Skill; moved?: Record<string, number> }) {
   const { t } = useTranslation()
   const rows = motifRows(skill).slice(0, WEAKEST_SHOWN)
   return (
-    <div className="border-t border-line p-4">
+    <div className="border-t border-line p-4" data-drop={1}>
       <SectionTitle className="mb-2">{t('train.tactics')}</SectionTitle>
       {rows.length === 0 ? (
         <p className="text-ui text-fg-3">{t('train.tacticsEmpty')}</p>
       ) : (
         <ul className="space-y-2.5" data-testid="tactics">
-          {rows.map((r) => (
-            <li key={r.motif}>
+          {rows.map((r, i) => (
+            // the last rows go first, the first one only with the whole section
+            <li key={r.motif} data-drop={i ? i + 1 : undefined}>
               <div className="flex items-baseline gap-2 text-ui">
                 <span className="min-w-0 flex-1 truncate font-semibold">{t(`themes.${r.motif}`)}</span>
+                {/* only points this puzzle moved are signed: the distance to the player's level is the bar's to tell */}
+                {!!moved?.[r.motif] && (
+                  <span className={`tabular text-sm font-semibold ${moved[r.motif] > 0 ? 'text-win-text' : 'text-loss-text'}`}>
+                    {moved[r.motif] > 0 ? '+' : '−'}
+                    {Math.abs(moved[r.motif])}
+                  </span>
+                )}
                 <span className="tabular text-fg-2">{r.rating}</span>
-                <span className={`tabular w-10 text-right text-sm font-semibold ${r.gap >= 0 ? 'text-win-text' : 'text-loss-text'}`}>
-                  {r.gap >= 0 ? '+' : '−'}
-                  {Math.abs(r.gap)}
-                </span>
               </div>
               <ProgressBar value={Math.min(600, Math.max(0, r.gap + 300))} max={600} className="mt-1" />
             </li>

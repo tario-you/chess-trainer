@@ -21,7 +21,7 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
             // a real mouse press: the board ignores events made by a script
             let web = app!.web!
             let at = web.convert(NSPoint(x: p[0], y: p[1]), to: nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] where body["only"] == nil || body["only"] as? String == (type == .leftMouseDown ? "down" : "up") {
                 let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: web.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
                 type == .leftMouseDown ? web.mouseDown(with: e) : web.mouseUp(with: e)
             }

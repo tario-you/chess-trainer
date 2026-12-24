@@ -657,8 +657,8 @@ cg-board square[class*='mark-'] {
   transform: none;
 }
 
-/* Board screens. --bs is the board's edge; the side column matches the board
-   column's height (board + player bars) and scrolls on its own. */
+/* Board screens. --bs is the board's edge; the side column is as tall as the page, also where the window's
+   width holds the board shorter, and scrolls on its own only past that. */
 .board-layout {
   --bar: 48px;
   --side: 380px;
@@ -705,7 +705,7 @@ cg-board square[class*='mark-'] {
   .bl-side {
     display: flex;
     flex-direction: column;
-    height: calc(var(--bs) + var(--bars) * var(--bar));
+    height: max(calc(100dvh - var(--inset-top) - 2 * var(--pad)), calc(var(--bs) + var(--bars) * var(--bar)));
     overflow-y: auto;
     padding: 0;
   }

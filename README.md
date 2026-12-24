@@ -296,7 +296,7 @@ Open Chess is **GPL-3.0-or-later** and builds on:
 | [Puzzle database](https://database.lichess.org/#puzzles) and [chess-openings](https://github.com/lichess-org/chess-openings) | Lichess | CC0 |
 | Staunty, Fresca, Tatiana, Maestro, Cardinal, Gioco pieces | sadsnake1 | CC BY-NC-SA 4.0 |
 | California pieces | Jerry S. | CC BY-NC-SA 4.0 |
-| Chessnut pieces | Alexis Luengas | Apache-2.0 |
+| Chessnut pieces, and the knight of the app's icon (recoloured, `mac/icon.sh`) | Alexis Luengas | Apache-2.0 |
 | cburnett pieces | Colin M.L. Burnett | GPL-2.0+ |
 | Bot portraits, [Open Peeps](https://www.dicebear.com/styles/open-peeps/) style via [DiceBear](https://www.dicebear.com) | Pablo Stanley | CC0 1.0 |
 | Stockfish portrait, [photo of an Atlantic cod](https://commons.wikimedia.org/wiki/File:Gadus_morhua_2.jpg) | NOAA FishWatch | Public domain |

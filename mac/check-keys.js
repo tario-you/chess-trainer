@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, bank, load, board, press, pieces, key, black, strike, status, answered, arrows, draw, marked } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -170,6 +170,28 @@
       document.querySelector('main [role=switch]').focus()
       await strike('Right')
       await changed(here, 'Right with a switch focused')
+    })
+    await check('Train, a solution of eight moves', async () => {
+      const id = '094TE', motifs = ['advancedPawn', 'pawnEndgame'], days = (n) => Date.now() - n * 86_400_000
+      // missed three days ago: it comes back first, after a history that fills the list of tactics
+      const seen = ['fork', 'pin', 'skewer', 'mateIn1', 'mateIn2', 'deflection', 'sacrifice', 'exposedKing']
+      for (let i = 0; i < 32; i++) await seed('puzzleAttempts', { id: 'seed' + i, puzzleId: 'seed' + i, rating: 1200, solved: i % 3 > 0, mode: 'train', date: days(4) + i * 1000, motifs: [seen[i % 8]] })
+      await seed('puzzleAttempts', { id: 'long', puzzleId: id, rating: 1230, solved: false, mode: 'train', date: days(3), motifs })
+      for (let i = 0; i < 6; i++) await seed('puzzleAttempts', { id: 'later' + i, puzzleId: 'later' + i, rating: 1200, solved: true, mode: 'train', date: days(3) + 1000 + i, motifs: ['fork'] })
+      await go('/train')
+      const p = await ready()
+      if (p[0] !== id) throw new Error('another puzzle came: ' + p[0])
+      await wait(400)
+      await send({ shot: 'train-asked' })
+      await click('Show solution')
+      await until('the whole solution', () => ['solved', 'failed'].includes(status()) && document.querySelectorAll('[data-testid=solution] li').length === 8, 15000)
+      await wait(900)
+      await send({ shot: 'train-long' })
+      if (offPage()) throw new Error(offPage())
+      // asking for the answer is a miss: it costs points and the puzzle comes back
+      if (!/Lesson: /.test(text())) throw new Error('no lesson after the solution was asked for')
+      const kept = (await rows('puzzleAttempts')).filter((a) => a.puzzleId === id)
+      if (kept.length !== 2 || kept.some((a) => a.solved)) throw new Error('the solution asked for is not kept as a miss')
     })
     for (const path of ['/puzzles/rated', '/puzzles/daily', '/puzzles/rated?theme=fork'])
       await check(path, async () => {
@@ -347,7 +369,7 @@
       await until('the variant board', () => document.querySelector('.vboard .vpiece'), 15000)
       const sq = async (s) => {
         const r = document.querySelector(`[data-sq=${s}]`).getBoundingClientRect()
-        await send({ press: [r.left + r.width / 2, r.top + r.height / 2] })
+        await pressAt([r.left + r.width / 2, r.top + r.height / 2])
         await wait(150)
       }
       const start = placed()
@@ -390,7 +412,7 @@
       await go('/review/koth?ply=4')
       const sq = async (s) => {
         const r = document.querySelector(`[data-sq=${s}]`).getBoundingClientRect()
-        await send({ press: [r.left + r.width / 2, r.top + r.height / 2] })
+        await pressAt([r.left + r.width / 2, r.top + r.height / 2])
         await wait(150)
       }
       await until('the variant board', () => document.querySelector('.vboard .vpiece'), 15000)

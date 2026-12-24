@@ -3,7 +3,7 @@ import { roleOf } from '../chess/pieces'
 /** A single piece rendered with the board's sprite CSS; `piece` is a chess.js letter. */
 export function PieceIcon({ piece, color, size = 20 }: { piece: string; color: 'w' | 'b'; size?: number }) {
   return (
-    <span className="cg-wrap relative inline-block shrink-0" style={{ width: size, height: size }}>
+    <span className="cg-wrap relative isolate inline-block shrink-0" style={{ width: size, height: size }}>
       <PieceSprite role={roleOf(piece) ?? ''} color={color} />
     </span>
   )

@@ -5,8 +5,8 @@ import type { CSSProperties, ReactNode } from 'react'
  * side panel on the right on desktop and underneath on mobile.
  *
  * On desktop the board is sized to fill the viewport (see `.board-layout` in
- * styles.css) and the side column matches the board column's height, scrolling
- * on its own when its content is taller.
+ * styles.css) and the side column is as tall as the page, scrolling on its own
+ * only when its content is taller than that.
  */
 export function BoardLayout({
   top,

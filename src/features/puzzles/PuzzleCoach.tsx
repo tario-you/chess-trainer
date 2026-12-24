@@ -136,6 +136,9 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
   )
 }
 
+/** Past this many moves of the solver's own, the solution is set closer, so it stays on the page. */
+const LONG = 4
+
 /** The solution move by move, each with its reason; a press on one shows it on the board. */
 function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
   const { t, i18n } = useTranslation()
@@ -148,22 +151,23 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
     return moves.at(-1)?.san.endsWith('#') ? null : spoils(moves, solverColor)
   }, [steps, first, solverColor])
   const other = solverColor === 'w' ? 'b' : 'w'
+  const long = told.length > LONG
   const whys = useWhys(useMemo(() => told.map(({ move, why }) => ({ fen: move.before, uci: uciOf(move), why })), [told]))
   return (
     <div className="mt-3" data-testid="solution">
-      <ol className="space-y-1">
+      <ol className={long ? '' : 'space-y-1'}>
         {told.map(({ move, ply }, i) => {
           const why = whys[i]
           const reply = steps[ply + 1]?.move
           const here = pz.ply === ply
           return (
             <li key={ply}>
-              <button className={`flex w-full items-baseline gap-3 rounded-lg px-3 py-2 text-left ${here ? 'bg-raise' : 'bg-panel-2 hover:bg-raise'}`} onClick={() => pz.goto(ply)} aria-current={here || undefined}>
+              <button className={`flex w-full items-baseline gap-3 rounded-lg px-3 text-left ${long ? 'py-1 text-sm' : 'py-2'} ${here ? 'bg-raise' : 'bg-panel-2 hover:bg-raise'}`} onClick={() => pz.goto(ply)} aria-current={here || undefined}>
                 <b className="tabular min-w-12 shrink-0">{move.san}</b>
-                <span className="min-w-0 text-ui text-fg-2">{why ? reasonText(why, t, i18n.language) : t('puzzles.checking')}</span>
+                <span className={`min-w-0 text-fg-2 ${long ? '' : 'text-ui'}`}>{why ? reasonText(why, t, i18n.language) : t('puzzles.checking')}</span>
               </button>
               {reply && (
-                <button className={`flex rounded-lg px-3 py-1 text-left text-sm ${pz.ply === ply + 1 ? 'bg-raise text-fg' : 'text-fg-3 hover:text-fg'}`} onClick={() => pz.goto(ply + 1)}>
+                <button className={`flex rounded-lg px-3 text-left ${long ? 'text-xs' : 'py-1 text-sm'} ${pz.ply === ply + 1 ? 'bg-raise text-fg' : 'text-fg-3 hover:text-fg'}`} onClick={() => pz.goto(ply + 1)}>
                   {t(other === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san })}
                 </button>
               )}

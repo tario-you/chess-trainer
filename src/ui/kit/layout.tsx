@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CaretRight, WarningCircle } from '@phosphor-icons/react'
@@ -37,8 +37,12 @@ export function PageHeader({ title, back, right }: { title: string; back?: boole
   )
 }
 
-export function Panel({ children, className = '', as: Tag = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'li' }) {
-  return <Tag className={`rounded-ui-lg bg-panel ${className}`}>{children}</Tag>
+export function Panel({ children, className = '', as: Tag = 'section', ref }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'li'; ref?: Ref<HTMLElement> }) {
+  return (
+    <Tag ref={ref as Ref<never>} className={`rounded-ui-lg bg-panel ${className}`}>
+      {children}
+    </Tag>
+  )
 }
 
 /** The title of a section or panel (an h2): one size and weight on every page. Spacing comes from `className`. */

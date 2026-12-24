@@ -1,0 +1,40 @@
+import { useCallback, useLayoutEffect, useRef } from 'react'
+
+/**
+ * Keeps a side panel on the page: when its content is taller than the panel, the parts marked `data-drop` go,
+ * highest number first, until the rest fits. Measured after every change, the content's own included (a reason
+ * that arrives late can take another line). On a phone the panel grows with its content and nothing goes.
+ */
+export function useRoom<T extends HTMLElement>() {
+  const panel = useRef<T>(null)
+  const fit = useCallback(() => {
+    const el = panel.current
+    if (!el) return
+    const parts = [...el.querySelectorAll<HTMLElement>('[data-drop]')].sort((a, b) => Number(b.dataset.drop) - Number(a.dataset.drop))
+    // a scrollbar shown while everything is tried would narrow the text, and count lines that are not there
+    el.style.overflowY = 'hidden'
+    for (const p of parts) p.hidden = false
+    for (const p of parts) {
+      // a height that is not a whole number is rounded up on one side only
+      if (el.scrollHeight - el.clientHeight <= 1) break
+      p.hidden = true
+    }
+    el.style.overflowY = ''
+  }, [])
+  useLayoutEffect(fit)
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el) return
+    // `hidden` is an attribute: hiding a part does not call this again
+    const content = new MutationObserver(fit)
+    content.observe(el, { childList: true, characterData: true, subtree: true })
+    const size = new ResizeObserver(fit)
+    if (el.parentElement) size.observe(el.parentElement)
+    void document.fonts?.ready.then(fit)
+    return () => {
+      content.disconnect()
+      size.disconnect()
+    }
+  }, [fit])
+  return panel
+}

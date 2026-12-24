@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
+  const { send, log, wait, until, text, errors, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
   const used = new Set()
   let misses = 0
   /** which puzzle is on the board, by what is on it */
@@ -69,7 +69,7 @@
     if (why.some((w) => !/ .+\.$/.test(w))) throw new Error(`puzzle ${p[0]}: a move without its reason: ${why}`)
     await log('   ' + why.join(' / '))
     const box = (sel) => document.querySelector(sel).getBoundingClientRect()
-    if (box('[data-testid=solution]').bottom > box('[data-testid=why]').top + 1) throw new Error('the solution runs over the lines below it')
+    if (box('[data-testid=why]').height && box('[data-testid=solution]').bottom > box('[data-testid=why]').top + 1) throw new Error('the solution runs over the lines below it')
     const next = button('Next puzzle').getBoundingClientRect()
     if (next.bottom > innerHeight || !button('Next puzzle').contains(document.elementFromPoint(next.x + 40, next.y + next.height / 2))) throw new Error('Next puzzle is out of sight')
     return wrongFirst
@@ -99,6 +99,11 @@
       const wrong = await solve(p, [2, 5, 9, 12, 16].includes(n))
       const t = text()
       if (wrong !== (coach().dataset.end === 'found') || wrong !== /Correct, you got it!/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
+      if (leftOut()) throw new Error('left out though it fits: ' + leftOut())
+      // points: a first right answer gains some and shows no minus anywhere, a miss is the other way round
+      const signs = [...document.querySelectorAll('main .bl-side .text-loss-text, main .bl-side .text-win-text')].map((e) => e.innerText.trim())
+      if (!again && !signs.length && /Level \d+/.test(t)) throw new Error('no points shown after a first try')
+      if (signs.some((x) => x.startsWith(wrong ? '+' : '−'))) throw new Error(`a ${wrong ? 'miss' : 'right answer'} shows ${signs}`)
       if (tiles() !== String(n + 1)) throw new Error(`day count is ${tiles()} after ${n + 1}`)
       const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
       await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${why} · ${/Level \d+/.exec(t)?.[0] ?? 'finding ' + /\d+%/.exec(t)?.[0]}`)

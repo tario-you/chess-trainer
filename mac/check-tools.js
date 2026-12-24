@@ -56,13 +56,14 @@ window.checkTools = (() => {
   }
   /** the presses as the page got them, to tell one that never came from one the board ignored */
   const trace = []
-  let released = 0
+  let pressed = 0, released = 0
   for (const kind of ['mousedown', 'mouseup'])
     addEventListener(
       kind,
       (e) => {
         trace.push(`${kind} ${Math.round(e.clientX)},${Math.round(e.clientY)}`)
         if (kind === 'mouseup') released++
+        else pressed++
       },
       true,
     )
@@ -70,14 +71,22 @@ window.checkTools = (() => {
   const drawn = async () => {
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
   }
-  const press = async (sq) => {
-    const before = released
-    trace.push(sq)
-    await send({ press: at(sq) })
-    // a hand lets go of one square before it presses the next: on a busy Mac the events can lag behind
-    await until(`the press on ${sq}`, () => released > before, 5000)
+  /** a press at a point of the page: a hand lets go before it presses again, and presses again what the page never got */
+  const pressAt = async (point) => {
+    const downs = pressed, ups = released
+    await send({ press: point })
+    for (let i = 0; pressed === downs || released === ups; i++) {
+      if (i === 4) throw new Error(`the press at ${point.map(Math.round)} never came`)
+      const came = await until('the press', () => pressed > downs && released > ups, 2500).catch(() => false)
+      if (came) break
+      // on a busy Mac one half of a press gets lost on its way to the web view: only that half goes again
+      await log(`   (a ${pressed === downs ? 'press' : 'release'} was lost on the way, sent again)`)
+      if (pressed === downs) await send({ press: point })
+      else await send({ press: point, only: 'up' })
+    }
     await drawn()
   }
+  const press = (sq) => (trace.push(sq), pressAt(at(sq)))
   /** the pieces on the board as square to piece, read off the screen */
   const pieces = () => {
     const out = {}
@@ -148,5 +157,41 @@ window.checkTools = (() => {
     await drawn()
     return owner
   }
-  return { marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pieces, key, strike, count: () => released }
+  /** what a board's side panel leaves off the page, on whichever screen is up: it is as tall as the page and nothing in it scrolls */
+  const offPage = () => {
+    const main = document.querySelector('main'), side = main?.querySelector('.bl-side')
+    if (!side) return null
+    const room = innerHeight - 32, box = side.getBoundingClientRect(), over = (el) => el.scrollHeight - el.clientHeight
+    if (over(main) > 1) return `the page scrolls by ${over(main)}`
+    if (Math.abs(box.height - room) > 1 || box.bottom > innerHeight) return `the panel is ${Math.round(box.height)} tall on a page with ${room}`
+    for (const el of [side, ...side.children]) if (over(el) > 1) return `the panel scrolls by ${over(el)}`
+    return null
+  }
+  /** a part of the panel left out although the page had room for it */
+  const leftOut = () => {
+    const parts = [...document.querySelectorAll('.bl-side [data-drop][hidden]')].filter((p) => !p.parentElement.closest('[hidden]'))
+    const next = parts.sort((x, y) => x.dataset.drop - y.dataset.drop)[0]
+    if (!next) return null
+    const panel = next.closest('.bl-side').firstElementChild
+    panel.style.overflowY = 'hidden'
+    next.hidden = false
+    const fits = panel.scrollHeight - panel.clientHeight <= 1
+    next.hidden = true
+    panel.style.overflowY = ''
+    return fits ? next.innerText.replace(/\s+/g, ' ').slice(0, 80) || 'a part' : null
+  }
+  // looked at all the time, so every screen a check goes through counts; one look can fall in the middle of a change
+  let before = null
+  setInterval(() => {
+    const now = offPage()
+    if (now && now === before) {
+      const said = `${location.hash.split('?')[0]}: ${now}`
+      if (!errors.includes(said)) {
+        errors.push(said)
+        log('OFF THE PAGE ' + said + ' | ' + document.querySelector('.bl-side').innerText.replace(/\s+/g, ' ').slice(0, 300))
+      }
+    }
+    before = now
+  }, 150)
+  return { offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
 })()

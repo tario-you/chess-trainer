@@ -145,9 +145,12 @@ export interface MotifRow {
   gap: number
 }
 
+/** The player's rating on one motif. */
+export const motifRating = (s: Skill, motif: string) => Math.round(s.mean[0] + s.mean[INDEX.get(motif)!])
+
 /** The motifs met often enough to say something, weakest first. */
 export function motifRows(s: Skill, minTries = 3): MotifRow[] {
-  return MOTIFS.map((motif, i) => ({ motif, rating: Math.round(s.mean[0] + s.mean[i + 1]), tries: s.seen[i + 1], gap: Math.round(s.mean[i + 1]) }))
+  return MOTIFS.map((motif, i) => ({ motif, rating: motifRating(s, motif), tries: s.seen[i + 1], gap: Math.round(s.mean[i + 1]) }))
     .filter((r) => r.tries >= minTries)
     .sort((a, b) => a.gap - b.gap)
 }

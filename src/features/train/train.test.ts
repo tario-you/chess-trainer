@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PuzzleAttemptRow } from '../../db/db'
 import type { Puzzle } from '../puzzles/puzzlesData'
 import { comebacks, motifOrder, pickNext, type Source } from './pick'
-import { MOTIFS, chance, learn, levelOf, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
+import { MOTIFS, chance, learn, levelOf, motifRating, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
 
 const DAY = 86_400_000
 const noon = new Date(2026, 2, 1, 12).getTime()
@@ -36,6 +36,19 @@ describe('the skill', () => {
     const s = settle({ fork: 1500, pin: 1200, skewer: 1350 })
     expect(motifRows(s).map((r) => r.motif)).toEqual(['pin', 'skewer', 'fork'])
     expect(offset(s, 'rookEndgame').mean).toBeCloseTo(0, 0)
+  })
+
+  it('never takes a point from anything on a right answer', () => {
+    const s = newSkill()
+    for (let i = 0; i < 600; i++) {
+      // every mix of one to three tactics, easy ones and hard ones, a third of them missed
+      const motifs = [...new Set([MOTIFS[i % 21], MOTIFS[(i * 5) % 21], MOTIFS[(i * 11) % 21]].slice(0, 1 + (i % 3)))]
+      const before = [rating(s), ...MOTIFS.map((m) => motifRating(s, m))]
+      const solved = i % 3 !== 1
+      learn(s, 800 + ((i * 97) % 900), motifs, solved, i * 60_000)
+      const after = [rating(s), ...MOTIFS.map((m) => motifRating(s, m))]
+      if (solved) after.forEach((r, k) => expect(r).toBeGreaterThanOrEqual(before[k]))
+    }
   })
 
   it('gives the chance it was asked for', () => {
