@@ -313,12 +313,12 @@ export default function LessonPlayer() {
             <h1 className="min-w-0 flex-1 truncate text-lg font-extrabold">{localize(lesson.title, lang, `lessons.${lesson.id}.title`)}</h1>
             <span className="tabular text-sm text-fg-3">{t('lessons.step', { n: stepIdx + 1, total: lesson.steps.length })}</span>
           </div>
-          <div className="flex gap-1 px-4 pt-3" aria-hidden>
+          <div className="flex gap-1 px-4 pt-3 max-lg:pt-2" aria-hidden>
             {lesson.steps.map((_, i) => (
               <span key={i} className={`h-1.5 flex-1 rounded-full ${i < stepIdx || (i === stepIdx && (state === 'stepDone' || finished)) ? 'bg-accent' : 'bg-raise'}`} />
             ))}
           </div>
-          <div className="p-4 max-lg:py-2.5">
+          <div className="p-4 max-lg:py-2.5 max-lg:in-data-tight:py-1">
             {finished ? (
               <div className="pop text-center">
                 <CheckCircle size={44} weight="fill" className="mx-auto text-accent-mark" />
