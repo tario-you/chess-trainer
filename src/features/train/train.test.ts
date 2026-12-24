@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PuzzleAttemptRow } from '../../db/db'
 import type { Puzzle } from '../puzzles/puzzlesData'
 import { comebacks, motifOrder, pickNext, type Source } from './pick'
-import { chance, learn, levelOf, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
+import { MOTIFS, chance, learn, levelOf, motifRows, newSkill, offset, placed, rating, ratingFor, skillFrom } from './skill'
 
 const DAY = 86_400_000
 const noon = new Date(2026, 2, 1, 12).getTime()
@@ -44,12 +44,13 @@ describe('the skill', () => {
   })
 
   it('never takes a level back', () => {
-    const s = settle({ fork: 1500, pin: 1500 })
+    // the overall rating is only sure once many tactics agree on it
+    const s = settle(Object.fromEntries(MOTIFS.map((m) => [m, 1500])), 8)
     const level = s.level
     expect(placed(s)).toBe(true)
     expect(level).toBeGreaterThan(levelOf(1250))
-    for (let i = 0; i < 20; i++) learn(s, 1300, ['fork'], false, noon + DAY)
-    expect(rating(s)).toBeLessThan(1450)
+    for (let i = 0; i < 20; i++) learn(s, 1300, [MOTIFS[i]], false, noon + DAY)
+    expect(rating(s)).toBeLessThan(1400)
     expect(s.level).toBe(level)
   })
 
@@ -74,7 +75,7 @@ describe('what comes next', () => {
   it('then after 1, 7 and 30 days, and never one solved the first time', () => {
     const at = (d: number) => noon + d * DAY
     const rows = [row('m', false, at(0)), row('m', true, at(0) + 1)]
-    const due = (d: number) => comebacks([...rows, ...others(at(d) - 100, 5)], at(d)).includes('m')
+    const due = (d: number) => comebacks([...rows, ...others(at(d) + 100, 5)], at(d) + 1000).includes('m')
     expect([due(0), due(1)]).toEqual([false, true])
     rows.push(row('m', true, at(1)))
     expect([due(7), due(8)]).toEqual([false, true])

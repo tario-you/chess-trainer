@@ -113,7 +113,7 @@ let app = NSApplication.shared
 let delegate = App()
 app.delegate = delegate
 #if CHECK
-app.setActivationPolicy(.prohibited)
+app.setActivationPolicy(.accessory)
 #else
 app.setActivationPolicy(.regular)
 app.mainMenu = menu()

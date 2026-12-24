@@ -34,10 +34,10 @@
   const bank = new Map()
   const load = async () => {
     const idx = await (await fetch('data/puzzles/index.json')).json()
-    await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => bank.set(p[0], p))))
+    await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => bank.set(key(afterSetup(p), p[1].includes(' w ')), p))))
   }
   const board = () => document.querySelector('cg-board')
-  const black = () => document.querySelector('.cg-wrap').classList.contains('orientation-black')
+  const black = () => board().closest('.cg-wrap').classList.contains('orientation-black')
   const turn = (x, y) => (black() ? [7 - x, 7 - y] : [x, y])
   /** the square a piece or a mark sits on */
   const squareOf = (el) => {
@@ -51,12 +51,8 @@
     return [r.left + ((x + 0.5) * r.width) / 8, r.top + ((y + 0.5) * r.height) / 8]
   }
   const press = async (sq) => {
-    const [clientX, clientY] = at(sq)
-    const o = { clientX, clientY, bubbles: true, cancelable: true, button: 0, buttons: 1 }
-    board().dispatchEvent(new MouseEvent('mousedown', o))
-    await wait(15)
-    document.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 }))
-    await wait(15)
+    await send({ press: at(sq) })
+    await wait(30)
   }
   /** the pieces on the board as square to piece, read off the screen */
   const pieces = () => {
@@ -76,13 +72,24 @@
     })
     return out
   }
-  const same = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k])
-  /** which puzzle is on the board: found by its position before the opponent's move */
-  const used = new Set()
-  const find = () => {
-    const now = pieces()
-    for (const p of bank.values()) if (same(ofFen(p[1]), now)) return p
+  /** the position the solver sees: the puzzle's own with the opponent's first move played */
+  const afterSetup = (p) => {
+    const at = ofFen(p[1]), m = p[2].slice(0, 5).trim()
+    const from = m.slice(0, 2), to = m.slice(2, 4), piece = at[from]
+    if (piece.endsWith('pawn') && from[0] !== to[0] && !at[to]) delete at[to[0] + from[1]]
+    if (piece.endsWith('king') && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) {
+      const [a, b] = to[0] === 'g' ? ['h', 'f'] : ['a', 'd']
+      at[b + to[1]] = at[a + to[1]]
+      delete at[a + to[1]]
+    }
+    delete at[from]
+    at[to] = m[4] ? { q: 'q', r: 'r', b: 'b', n: 'n' }[m[4]] + piece[1] + { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[m[4]] : piece
+    return at
   }
+  const key = (at, blackToMove) => (blackToMove ? 'b ' : 'w ') + Object.keys(at).sort().map((k) => k + at[k][0] + at[k][1]).join('')
+  const used = new Set()
+  /** which puzzle is on the board, by what is on it */
+  const find = () => bank.get(key(pieces(), black()))
   const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
   const tiles = () => document.querySelector('[data-testid=today]').innerText.split('/')[0].trim()
 
@@ -104,8 +111,9 @@
       await until('the board back', () => /to move/.test(text()), 4000)
     }
     for (let i = 1; i < moves.length; i += 2) {
+      if (i > 1) await until('the move to be taken', () => /keep going/.test(text()), 4000)
       await until('my turn', () => /to move/.test(text()), 6000)
-      await wait(30)
+      await wait(120)
       await press(moves[i].slice(0, 2))
       await press(moves[i].slice(2, 4))
       if (moves[i][4]) {
@@ -121,15 +129,22 @@
 
   try {
     await log('page ' + location.href)
+    let frames = 0
+    const count = () => requestAnimationFrame(() => {
+      frames++
+      count()
+    })
+    count()
+    await wait(1000)
+    await log(`page is ${document.visibilityState}, ${frames} frames in a second`)
     await until('the trainer', () => /Finding your level/.test(text()))
     await load()
     await log(`puzzles in the app: ${bank.size}`)
     const N = window.__puzzles ?? 24
     let known
     for (let n = 0; n < N; n++) {
-      const p = await until('a puzzle on the board', () => /Next puzzle/.test(text()) ? null : board() && find(), 12000)
+      const p = await until('a puzzle on the board', () => !/Next puzzle/.test(text()) && /to move/.test(text()) && board() && find(), 12000)
       solve.before = tiles()
-      await until('the opponent to move', () => !same(ofFen(p[1]), pieces()), 4000)
       if (/Weak spot|Measuring|missed this/.test(text())) throw new Error('the tactic is given away before the answer')
       const wrong = [2, 5, 9, 12, 16].includes(n)
       const again = used.has(p[0])
@@ -175,7 +190,8 @@
   } catch (e) {
     await log('FAILED ' + e.message)
     await log('errors: ' + errors.join('; '))
-    await log(text().slice(0, 700))
+    await log(text().replace(/\s+/g, ' ').slice(0, 500))
+    if (board()) await log('board: ' + key(pieces(), black()))
     await send({ shot: 'failed' })
     await send({ exit: 1 })
   }

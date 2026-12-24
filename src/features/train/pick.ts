@@ -15,8 +15,11 @@ export interface Pick {
   chance: number
 }
 
-/** Days until a missed puzzle comes back, after each day it is solved. The day it is missed it comes back too. */
-export const COMEBACK = [1, 7, 30]
+/**
+ * Days until a missed puzzle comes back, after each day it is solved. The day it is missed it comes back too.
+ * The last one is a century: solved after its 30 days away, it is learned and stays away.
+ */
+export const COMEBACK = [1, 7, 30, 36_500]
 /** new puzzles between two comebacks: they keep coming however many were missed, and they are what measures */
 const FRESH = 2
 /** other puzzles between a miss and its first comeback, so it is seen again rather than still in mind */
