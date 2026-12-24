@@ -353,6 +353,9 @@
               document.querySelectorAll('[data-testid=line] button')[i].click()
               await fits('move ' + (i + 1))
             }
+            // the next check finds one to solve
+            await click('Next')
+            await wait(500)
           }
         }
       } finally {
