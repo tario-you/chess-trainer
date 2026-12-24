@@ -748,7 +748,15 @@
     "backupDamaged": "Ta kopia zapasowa jest uszkodzona i nie dało się jej przywrócić. Nic nie zostało zmienione.",
     "backupReadError": "Nie udało się przywrócić tego pliku. Nic nie zostało zmienione. Spróbuj ponownie.",
     "chartSummary": "Od {{from}} do {{to}}: na początku {{first}}, teraz {{last}}, najniżej {{min}}, najwyżej {{max}}.",
-    "date": "Data"
+    "date": "Data",
+    "github": {
+      "title": "Postępy na GitHubie",
+      "saved": "Zapisano {{when}}",
+      "saving": "Zapisywanie…",
+      "failed": "Jeszcze niezapisane: {{error}}. Ponowna próba nastąpi sama.",
+      "now": "Zapisz teraz",
+      "open": "Otwórz na GitHubie"
+    }
   },
   "settings": {
     "title": "Ustawienia",

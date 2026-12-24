@@ -188,10 +188,13 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
   )
 }
 
-/** The coach's row in a puzzle panel: shorter on a phone, so the buttons below are not pushed under the tab bar. */
+/**
+ * The coach's row in a puzzle panel: shorter on a phone, so the buttons below are not pushed under the tab bar. It
+ * never shrinks: a panel too small for a long solution scrolls instead.
+ */
 export function StatusBlock({ pz }: { pz: PuzzleState }) {
   return (
-    <div className="flex min-h-[80px] items-center gap-3 p-4 lg:min-h-[132px]">
+    <div className="flex min-h-[80px] shrink-0 items-center gap-3 p-4 lg:min-h-[132px]">
       <PuzzleCoach pz={pz} />
     </div>
   )

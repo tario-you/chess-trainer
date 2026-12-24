@@ -748,7 +748,15 @@
     "backupDamaged": "Este backup está corrompido e não pôde ser restaurado. Nada foi alterado.",
     "backupReadError": "Não foi possível restaurar este arquivo. Nada foi alterado. Tente novamente.",
     "chartSummary": "De {{from}} a {{to}}: início em {{first}}, agora {{last}}, mínimo {{min}}, máximo {{max}}.",
-    "date": "Data"
+    "date": "Data",
+    "github": {
+      "title": "Progresso no GitHub",
+      "saved": "Salvo {{when}}",
+      "saving": "Salvando…",
+      "failed": "Ainda não salvo: {{error}}. Tenta de novo sozinho.",
+      "now": "Salvar agora",
+      "open": "Abrir no GitHub"
+    }
   },
   "settings": {
     "title": "Configurações",

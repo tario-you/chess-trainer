@@ -748,7 +748,15 @@
     "backupDamaged": "此备份已损坏，无法恢复，未做任何更改。",
     "backupReadError": "无法恢复此文件，未做任何更改。请重试。",
     "chartSummary": "从 {{from}} 到 {{to}}：起始 {{first}}，当前 {{last}}，最低 {{min}}，最高 {{max}}。",
-    "date": "日期"
+    "date": "日期",
+    "github": {
+      "title": "GitHub 上的进度",
+      "saved": "上次保存：{{when}}",
+      "saving": "正在保存…",
+      "failed": "尚未保存：{{error}}。会自动重试。",
+      "now": "立即保存",
+      "open": "在 GitHub 上打开"
+    }
   },
   "settings": {
     "title": "设置",

@@ -96,7 +96,7 @@ export default function PuzzleRated({ daily = false }: { daily?: boolean }) {
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       side={
-        <Panel className="flex flex-col overflow-hidden">
+        <Panel className="flex flex-col overflow-y-auto">
           <div className="border-b border-line p-4">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-extrabold">{title}</h1>

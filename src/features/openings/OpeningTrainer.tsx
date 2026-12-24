@@ -121,7 +121,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
         />
       }
       side={
-        <Panel className="overflow-hidden">
+        <Panel className="overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
             <Brain size={22} weight="fill" className="text-[var(--q-book)]" />
             <h1 className="text-lg font-extrabold">{side === 'w' ? t('openings.repertoireWhite') : t('openings.repertoireBlack')}</h1>

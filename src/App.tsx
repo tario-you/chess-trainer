@@ -10,6 +10,7 @@ import { requestPersistentStorage } from './ui/files'
 import { Toaster, closeTopOverlay, toast } from './ui/kit'
 import { applyDocumentSettings, useResolvedTheme, useSettings } from './settings'
 import { startSync } from './sync/sync'
+import { startGithubSync } from './sync/github'
 import { preloadSounds } from './chess/sounds'
 import { onShare, useSharedPgn } from './features/import/shared'
 import { APP_ROUTES } from './ui/routes'
@@ -53,6 +54,7 @@ export function App() {
   const highContrast = useSettings((s) => s.highContrast)
   useEffect(() => applyDocumentSettings({ theme, board, lang, pieces, highContrast }), [theme, board, lang, pieces, highContrast])
   useEffect(() => startSync(), [])
+  useEffect(() => startGithubSync(), [])
   useEffect(() => requestPersistentStorage(), [])
   const soundSet = useSettings((s) => s.soundSet)
   // sounds can only play after a user gesture anyway; fetching them then keeps startup light

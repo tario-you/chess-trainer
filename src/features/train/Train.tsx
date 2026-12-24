@@ -16,6 +16,7 @@ import { AnalyzeButton, PuzzleActions, PuzzleBoard } from '../puzzles/PuzzleBoar
 import { COMEBACK, pickNext, type Pick } from './pick'
 import { learn, motifRows, motifsOf, placed, placement, rating, skillFrom, toNextLevel, type Skill } from './skill'
 import { recordTraining } from './record'
+import { useGithub } from '../../sync/github'
 
 /** Puzzles in a day's training. More can be done; this is where the day is full. */
 const DAY_GOAL = 20
@@ -60,18 +61,26 @@ export default function Train() {
   const [key, setKey] = useState(0)
   const recorded = useRef(false)
 
+  const read = useCallback(async () => {
+    attempts.current = (await db.puzzleAttempts.orderBy('date').toArray()).filter((a) => !a.deleted)
+    skill.current = skillFrom(attempts.current)
+  }, [])
+  // tries made on another Mac arrived: the level and the day count them, the puzzle on the board stays
+  const pulled = useGithub((s) => s.pulled)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (pulled) void read().then(() => redraw(pulled))
+  }, [pulled, read])
+
   const next = useCallback(async () => {
-    if (!skill.current) {
-      attempts.current = (await db.puzzleAttempts.orderBy('date').toArray()).filter((a) => !a.deleted)
-      skill.current = skillFrom(attempts.current)
-    }
-    const p = await pickNext(skill.current, attempts.current, SOURCE)
+    if (!skill.current) await read()
+    const p = await pickNext(skill.current!, attempts.current, SOURCE)
     setEmpty(p ? null : await noPuzzleReason())
     recorded.current = false
     setResult(null)
     setPick(p)
     setKey((k) => k + 1)
-  }, [])
+  }, [read])
 
   useEffect(() => {
     void next()

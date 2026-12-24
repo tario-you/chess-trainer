@@ -167,7 +167,8 @@ export function PuzzleActions({
   const done = pz.status === 'solved' || pz.status === 'failed'
   useEnter(done ? onNext : pz.status === 'refuted' ? pz.tryAgain : undefined)
   return (
-    <>
+    // at hand under a solution longer than the panel, which scrolls behind
+    <div className="sticky bottom-0 z-1 shrink-0 bg-panel">
       <TrainerNav at={pz} />
       <ActionGrid>
         {done ? (
@@ -184,6 +185,6 @@ export function PuzzleActions({
           </>
         )}
       </ActionGrid>
-    </>
+    </div>
   )
 }

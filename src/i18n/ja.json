@@ -748,7 +748,15 @@
     "backupDamaged": "このバックアップは破損しているため復元できませんでした。何も変更されていません。",
     "backupReadError": "このファイルを復元できませんでした。何も変更されていません。もう一度お試しください。",
     "chartSummary": "{{from}}から{{to}}まで：開始 {{first}}、現在 {{last}}、最低 {{min}}、最高 {{max}}。",
-    "date": "日付"
+    "date": "日付",
+    "github": {
+      "title": "GitHubの進捗",
+      "saved": "最終保存：{{when}}",
+      "saving": "保存中…",
+      "failed": "まだ保存されていません：{{error}}。自動で再試行します。",
+      "now": "今すぐ保存",
+      "open": "GitHubで開く"
+    }
   },
   "settings": {
     "title": "設定",

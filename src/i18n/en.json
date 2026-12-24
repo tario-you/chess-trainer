@@ -748,7 +748,15 @@
     "backupDamaged": "This backup is damaged and couldn't be restored. Nothing was changed.",
     "backupReadError": "Couldn't restore this file. Nothing was changed. Try again.",
     "chartSummary": "From {{from}} to {{to}}: started at {{first}}, now {{last}}, lowest {{min}}, highest {{max}}.",
-    "date": "Date"
+    "date": "Date",
+    "github": {
+      "title": "Progress on GitHub",
+      "saved": "Last saved {{when}}",
+      "saving": "Saving…",
+      "failed": "Not saved yet: {{error}}. It tries again by itself.",
+      "now": "Save now",
+      "open": "Open on GitHub"
+    }
   },
   "settings": {
     "title": "Settings",

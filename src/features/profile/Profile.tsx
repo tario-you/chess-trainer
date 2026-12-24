@@ -8,6 +8,7 @@ import {
   DownloadSimple,
   EnvelopeSimple,
   Fire,
+  GithubLogo,
   GoogleLogo,
   SignOut,
   Trophy,
@@ -28,6 +29,7 @@ import { goalProgress } from '../goals/progress'
 import { RatingChart } from './RatingChart'
 import { useSettings } from '../../settings'
 import { exportBackup, importBackup, signInWithEmail, signInWithGoogle, signOut, syncConfigured, syncNow, useSync } from '../../sync/sync'
+import { githubConfigured, syncGithubNow, useGithub } from '../../sync/github'
 import { saveTextFile } from '../../ui/files'
 import { fmtDecimal, localDay } from '../../i18n/format'
 import { PieceIcon } from '../../board/PieceIcon'
@@ -317,6 +319,7 @@ export default function Profile() {
 
         {/* without a Supabase project there is nothing the player can set up here, so the panel is left out */}
         {syncConfigured && <SyncPanel lang={lang} />}
+        {githubConfigured && <GithubPanel lang={lang} />}
         <BackupPanel />
       </div>
     </div>
@@ -511,6 +514,36 @@ function SyncPanel({ lang }: { lang: string }) {
           </button>
         </div>
       )}
+    </Panel>
+  )
+}
+
+/** Progress in the user's own GitHub repository (the Mac app): it saves itself, this says when it last did. */
+function GithubPanel({ lang }: { lang: string }) {
+  const { t } = useTranslation()
+  const { repo, syncing, lastSync, error } = useGithub()
+  return (
+    <Panel className="p-4">
+      <SectionTitle className="mb-2">{t('profile.github.title')}</SectionTitle>
+      <p className="text-ui text-fg-2" role="status" data-testid="github">
+        {error ? (
+          t('profile.github.failed', { error })
+        ) : syncing || !lastSync ? (
+          t('profile.github.saving')
+        ) : (
+          <Trans i18nKey="profile.github.saved" values={{ when: timeAgo(lastSync, lang) }} />
+        )}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" onClick={() => void syncGithubNow()} disabled={syncing}>
+          <ArrowsClockwise size={18} weight="bold" className={syncing ? 'animate-spin motion-reduce:animate-none' : ''} /> {t('profile.github.now')}
+        </button>
+        {repo && (
+          <a className="btn" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">
+            <GithubLogo size={18} weight="bold" /> {t('profile.github.open')}
+          </a>
+        )}
+      </div>
     </Panel>
   )
 }

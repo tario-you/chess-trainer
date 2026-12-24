@@ -28,6 +28,6 @@ cat > "$app/Contents/Info.plist" <<P
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-swiftc -O -swift-version 5 mac/main.swift -o "$app/Contents/MacOS/OpenChess"
+swiftc -O -swift-version 5 mac/main.swift mac/progress.swift -o "$app/Contents/MacOS/OpenChess"
 codesign --force --sign - "$app"
 [ "${INSTALL:-1}" = 0 ] || { rm -rf "/Applications/Open Chess.app"; cp -R "$app" /Applications/; echo "installed /Applications/Open Chess.app"; }

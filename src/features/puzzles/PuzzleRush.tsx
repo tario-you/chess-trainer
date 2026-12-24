@@ -189,7 +189,7 @@ function RushRun({ mode }: { mode: string }) {
         )
       }
       side={
-        <Panel className="overflow-hidden">
+        <Panel className="overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
             {streak ? <Fire size={22} weight="fill" className="text-warn" /> : <Lightning size={22} weight="fill" className="text-warn" />}
             <h1 className="text-lg font-extrabold">

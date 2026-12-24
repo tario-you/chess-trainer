@@ -33,10 +33,12 @@ import { aboutReply, bestLineAt, explainPly, positionScore } from './explain'
 import { playLine } from './rules'
 import { evalBefore } from './retry'
 import { SNAP_BACK_DELAY } from '../puzzles/usePuzzle'
+import { reasonText, refutationText } from '../puzzles/PuzzleCoach'
+import { refute, whyRight } from '../puzzles/why'
 import { chessSource, type ReviewSource } from './source'
 import { NO_OVERLAY, overlayReducer, overlayView, type OverlayAction } from './overlay'
 import { ReviewActions, Summary } from './Summary'
-import { Coach, coachSentence, describeWhy } from './Coach'
+import { Coach, type Told, coachSentence, describeWhy } from './Coach'
 import { moveNumberLabel } from './moveNumber'
 import { spokenSan } from '../../board/speech'
 import { EngineLines } from './EngineLines'
@@ -164,6 +166,9 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // the best move, a retry or a picked engine line, shown over the viewed move
   const [overlay, dispatch] = useReducer(overlayReducer, NO_OVERLAY)
   const { variation, retry, lineArrow, lineStep } = overlayView(overlay)
+  // what a retried move came to: why it is right, or the opponent's answer to a wrong one, played out on the board
+  const [told, setTold] = useState<Told | null>(null)
+  const tellsWrong = retry === 'wrong' && !!told
   const [videoOpen, setVideoOpen] = useState(false)
   // set each render while a line is picked: the board keys step through it instead of the game
   const lineKeys = useRef<((p: number) => boolean) | null>(null)
@@ -341,23 +346,24 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const lastMove = useMemo<[string, string] | null>(() => (lastFrom && lastTo ? [lastFrom, lastTo] : null), [lastFrom, lastTo])
   const score: Score | undefined = current ? current.scoreAfter : review ? positionScore(review, 0) : undefined
 
-  // the reply the explanation is about, drawn in red next to the green best move
+  // the reply the explanation is about, drawn in red next to the yellow best move
   const threat = why && aboutReply(why) ? replyLine?.[0] : undefined
   const showArrow =
     mode === 'moves' && !variation && !retry && current?.bestUci && !isBestLike(current.quality)
   // the line's next move
   const pickedUci = pickedLine?.pv[lineStep]
   const bestArrow = showArrow ? current.bestUci : null
+  const answerUci = tellsWrong ? told.answer : null
   const shapes = useMemo<DrawShape[]>(
-    () => (pickedUci ? [uciArrow(pickedUci, 'paleBlue')] : bestArrow ? [uciArrow(bestArrow, 'green'), ...(threat ? [uciArrow(threat, 'red')] : [])] : []),
-    [pickedUci, bestArrow, threat],
+    () => (answerUci ? [uciArrow(answerUci, 'red')] : pickedUci ? [uciArrow(pickedUci, 'paleBlue')] : bestArrow ? [uciArrow(bestArrow, 'green'), ...(threat ? [uciArrow(threat, 'red')] : [])] : []),
+    [answerUci, pickedUci, bestArrow, threat],
   )
   const badgeSquare = mode !== 'moves' || retry ? null : variation ? (variation.quality ? variation.lastMove[1] : null) : !lineView && current ? parsed.moves[at - 1].to : null
   const badgeQuality = variation ? variation.quality : current?.quality
   const badge = useMemo(() => (badgeSquare && badgeQuality ? { square: badgeSquare, quality: badgeQuality } : null), [badgeSquare, badgeQuality])
-  // a retried move is marked as every trainer marks an answer: its square green or red
+  // a retried move is marked as every trainer marks an answer; a wrong one stays marked under the answer to it
   const verdict = retry === 'right' || retry === 'wrong' ? retry : null
-  const verdictSquare = verdict && variation ? variation.lastMove[1] : null
+  const verdictSquare = verdict && variation ? (tellsWrong ? told.square : variation.lastMove[1]) : null
   const highlights = useMemo(() => (verdict && verdictSquare ? new Map([[verdictSquare, verdict]]) : undefined), [verdict, verdictSquare])
 
   const h = parsed.headers
@@ -404,7 +410,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   }
 
   // the button is a switch: pressed while a retry is on, and pressing it again leaves the retry
-  const toggleRetry = () => switchOverlay(retry ? { type: 'clear' } : { type: 'retry', phase: 'waiting' })
+  const toggleRetry = () => switchOverlay(retry && !tellsWrong ? { type: 'clear' } : { type: 'retry', phase: 'waiting' })
 
   const onRetryMove = async (from: string, to: string, promotion?: string) => {
     if (!current || !review) return
@@ -414,6 +420,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
     if (!m) return
     playMoveSound(m)
     setPlayed(m.fen)
+    setTold(null)
     cancelRetry()
     const gen = retryGen.current
     const lastMove: [string, string] = [m.from, m.to]
@@ -436,12 +443,31 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
     }
     if (good) {
       play('correct')
+      if (!variant) {
+        // the engine's line after its own best move says what the move leads to
+        const line = uci === current.bestUci ? (review.lines?.[at - 1]?.[0]?.pv ?? []) : []
+        setTold({ title: t('puzzles.moveRight', { san: m.san }), lines: [reasonText(whyRight(before, uci, line[1], line[2]), t, i18n.language)], answer: null, square: m.to })
+      }
       dispatch({ type: 'retry', phase: 'right', variation: { fen: m.fen, lastMove } })
     } else {
       play('wrong')
       dispatch({ type: 'retry', phase: 'wrong', variation: { fen: m.fen, lastMove } })
-      // back to the position to try again, at the pace of the other trainers
-      retryTimer.current = setTimeout(() => dispatch({ type: 'retry', phase: 'waiting' }), SNAP_BACK_DELAY)
+      const again = () => dispatch({ type: 'retry', phase: 'waiting' })
+      // back to the position to try again, at the pace of the other trainers: the answer below is standard chess
+      if (variant) {
+        retryTimer.current = setTimeout(again, SNAP_BACK_DELAY)
+        return
+      }
+      const found = await refute(before, uci).catch(() => null)
+      if (gen !== retryGen.current) return
+      if (!found) return again()
+      const { reply } = found
+      const does = refutationText(found, t, i18n.language)
+      const lines = [reply && t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), does].filter((x) => x !== null)
+      setTold({ title: t('puzzles.moveWrong', { san: m.san }), lines, answer: reply && reply.from + reply.to, square: m.to })
+      if (!reply) return
+      playMoveSound(reply)
+      dispatch({ type: 'retry', phase: 'wrong', variation: { fen: reply.after, lastMove: [reply.from, reply.to] } })
     }
   }
 
@@ -503,17 +529,20 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
             onMove={onRetryMove}
           />
         ) : (
-          <Board
-            fen={fen}
-            orientation={orientation}
-            lastMove={lastMove}
-            shapes={shapes}
-            highlights={highlights}
-            badge={badge}
-            outcome={outcome}
-            movable={movable ? (current.color === 'w' ? 'white' : 'black') : 'none'}
-            onMove={onRetryMove}
-          />
+          // reaching for a piece takes the wrong move back, before the board sees the press
+          <div onPointerDown={(e) => e.button === 0 && tellsWrong && toggleRetry()}>
+            <Board
+              fen={fen}
+              orientation={orientation}
+              lastMove={lastMove}
+              shapes={shapes}
+              highlights={highlights}
+              badge={badge}
+              outcome={outcome}
+              movable={movable ? (current.color === 'w' ? 'white' : 'black') : 'none'}
+              onMove={onRetryMove}
+            />
+          </div>
         )
       }
       side={
@@ -580,6 +609,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
                 move={current}
                 why={why}
                 retry={retry}
+                told={verdict ? told : null}
                 variation={!!variation && !retry}
                 onBest={showBest}
                 onRetry={retryable ? toggleRetry : undefined}

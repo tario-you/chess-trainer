@@ -248,7 +248,7 @@ export default function LessonPlayer() {
         />
       }
       side={
-        <Panel className="overflow-hidden">
+        <Panel className="overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
             <GraduationCap size={22} weight="fill" className="text-fg-2" />
             <h1 className="min-w-0 flex-1 truncate text-lg font-extrabold">{localize(lesson.title, lang, `lessons.${lesson.id}.title`)}</h1>

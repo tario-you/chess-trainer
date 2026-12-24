@@ -91,7 +91,7 @@ export default function PuzzleMistakes() {
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={`${puzzle.id}-${key}`} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       side={
-        <Panel className="flex flex-col overflow-hidden">
+        <Panel className="flex flex-col overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
             <h1 className="text-lg font-extrabold">{t('puzzles.mistakes')}</h1>
             {list && (

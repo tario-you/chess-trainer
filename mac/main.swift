@@ -33,6 +33,7 @@ final class Files: NSObject, WKURLSchemeHandler {
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var window: NSWindow!
     var web: WKWebView!
+    let progress = Progress()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let config = WKWebViewConfiguration()
@@ -40,6 +41,10 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         config.mediaTypesRequiringUserActionForPlayback = []
         #if CHECK
         prepareCheck(config)
+        // a check keeps its made-up tries to itself, unless it is the one about GitHub, on a branch of its own
+        if ProcessInfo.processInfo.environment["CHECK_BRANCH"] != nil { config.userContentController.addScriptMessageHandler(progress, contentWorld: .page, name: "progress") }
+        #else
+        config.userContentController.addScriptMessageHandler(progress, contentWorld: .page, name: "progress")
         #endif
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -49,6 +54,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Open Chess"
+        // the page lives on until the last progress is sent
+        window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 420, height: 600)
         window.contentView = web
         window.center()
@@ -62,6 +69,18 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+
+    // what was played in the last seconds goes to GitHub first; without a connection the next launch sends it
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        var left = false
+        let leave = {
+            if !left { app.reply(toApplicationShouldTerminate: true) }
+            left = true
+        }
+        web.callAsyncJavaScript("await window.flushProgress?.()", in: nil, in: .page) { _ in leave() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: leave)
+        return .terminateLater
+    }
 
     // links to other sites open in the browser
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

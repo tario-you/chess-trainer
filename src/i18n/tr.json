@@ -748,7 +748,15 @@
     "backupDamaged": "Bu yedek bozuk ve geri yüklenemedi. Hiçbir şey değiştirilmedi.",
     "backupReadError": "Bu dosya geri yüklenemedi. Hiçbir şey değiştirilmedi. Tekrar deneyin.",
     "chartSummary": "{{from}} – {{to}}: başlangıç {{first}}, şimdi {{last}}, en düşük {{min}}, en yüksek {{max}}.",
-    "date": "Tarih"
+    "date": "Tarih",
+    "github": {
+      "title": "GitHub'daki ilerleme",
+      "saved": "Son kayıt: {{when}}",
+      "saving": "Kaydediliyor…",
+      "failed": "Henüz kaydedilmedi: {{error}}. Kendiliğinden yeniden denenir.",
+      "now": "Şimdi kaydet",
+      "open": "GitHub'da aç"
+    }
   },
   "settings": {
     "title": "Ayarlar",

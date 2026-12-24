@@ -748,7 +748,15 @@
     "backupDamaged": "Cette sauvegarde est endommagée et n’a pas pu être restaurée. Rien n’a été modifié.",
     "backupReadError": "Impossible de restaurer ce fichier. Rien n’a été modifié. Réessaie.",
     "chartSummary": "Du {{from}} au {{to}} : départ à {{first}}, maintenant {{last}}, minimum {{min}}, maximum {{max}}.",
-    "date": "Date"
+    "date": "Date",
+    "github": {
+      "title": "Progression sur GitHub",
+      "saved": "Enregistré {{when}}",
+      "saving": "Enregistrement…",
+      "failed": "Pas encore enregistré : {{error}}. Nouvel essai automatique.",
+      "now": "Enregistrer maintenant",
+      "open": "Ouvrir sur GitHub"
+    }
   },
   "settings": {
     "title": "Réglages",

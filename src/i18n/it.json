@@ -748,7 +748,15 @@
     "backupDamaged": "Questo backup è danneggiato e non è stato possibile ripristinarlo. Non è stato modificato nulla.",
     "backupReadError": "Impossibile ripristinare questo file. Non è stato modificato nulla. Riprova.",
     "chartSummary": "Dal {{from}} al {{to}}: partito da {{first}}, ora {{last}}, minimo {{min}}, massimo {{max}}.",
-    "date": "Data"
+    "date": "Data",
+    "github": {
+      "title": "Progressi su GitHub",
+      "saved": "Salvato {{when}}",
+      "saving": "Salvataggio…",
+      "failed": "Non ancora salvato: {{error}}. Riprova da solo.",
+      "now": "Salva ora",
+      "open": "Apri su GitHub"
+    }
   },
   "settings": {
     "title": "Impostazioni",

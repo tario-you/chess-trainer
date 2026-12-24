@@ -8,11 +8,22 @@ import type { Explanation } from './explain'
 import type { RetryPhase } from './overlay'
 import { qualityText } from './qualityText'
 
+/** What a retried move came to. */
+export interface Told {
+  title: string
+  lines: string[]
+  /** the opponent's answer to a wrong move, in UCI */
+  answer: string | null
+  /** where the retried move went */
+  square: string
+}
+
 /** The viewed move: its quality, why, and the best move or a retry. */
 export function Coach({
   move,
   why,
   retry,
+  told,
   variation,
   onBest,
   onRetry,
@@ -26,6 +37,7 @@ export function Coach({
   variant?: string
   why: Explanation | null
   retry: RetryPhase | null
+  told?: Told | null
   variation: boolean
   onBest: () => void
   onRetry?: () => void
@@ -52,8 +64,13 @@ export function Coach({
         <QualityIcon quality={retry === 'right' ? 'best' : retry === 'wrong' ? 'mistake' : move.quality} size={30} />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold leading-snug" style={{ color: retry ? undefined : qualityText(move.quality) }}>
-            {text}
+            {told?.title ?? text}
           </p>
+          {told?.lines.map((line, i) => (
+            <p key={line} className={`mt-0.5 text-ui ${i < told.lines.length - 1 ? 'font-bold' : 'text-fg-2'}`}>
+              {line}
+            </p>
+          ))}
           {whyText && <p className="mt-0.5 text-ui text-fg">{whyText}</p>}
           {/* naming the best move would give a retry away */}
           {offerBest && !retry && <p className="mt-0.5 text-ui text-fg-2">{t('review.bestWas', { san: move.bestSan })}</p>}
@@ -68,7 +85,7 @@ export function Coach({
           </button>
           {onRetry && (
             <button className={`btn ${retry ? 'ring-2 ring-accent' : ''}`} onClick={onRetry} aria-pressed={!!retry}>
-              <ArrowCounterClockwise size={18} weight="bold" /> {t('review.retry')}
+              <ArrowCounterClockwise size={18} weight="bold" /> {t(retry === 'wrong' && told ? 'puzzles.tryAgain' : 'review.retry')}
             </button>
           )}
         </div>

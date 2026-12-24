@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, bank, load, board, press, pieces, key, black, strike } = window.checkTools
+  const { send, log, wait, until, text, errors, bank, load, board, press, pieces, key, black, strike, status, answered, arrows, draw, marked } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -19,7 +19,10 @@
   }
   const failures = []
   let boards = 0
+  /** the screens this window goes through: the puzzles, or the rest; both when not split */
+  let group = 'puzzles'
   const check = async (name, f) => {
+    if (window.__part && window.__part !== group) return
     try {
       await f()
       boards++
@@ -65,12 +68,26 @@
     for (const [sq, v] of Object.entries(pieces())) {
       if (v[1] !== side || v.endsWith('pawn')) continue
       await press(sq)
-      const dest = [...board().querySelectorAll('square.move-dest')].map((el) => el.cgKey)
+      const dest = marked('move-dest').map((el) => el.cgKey)
       const to = dest.find((d) => sq + d !== answer.slice(0, 4))
       if (to) return press(to)
       await press(sq)
     }
     throw new Error('no wrong move to make')
+  }
+  /** the right button draws in yellow and marks in red, and the next left press wipes both */
+  const marks = async () => {
+    const [a, b] = ['e4', 'c6']
+    await draw(a, b)
+    if (!arrows().includes('#ffaa00')) throw new Error('an arrow drawn is not yellow: ' + arrows())
+    await draw('d5')
+    const [el] = marked('mark-red')
+    if (el?.cgKey !== 'd5' || !getComputedStyle(el).backgroundColor.startsWith('rgba(235, 70, 55')) throw new Error('the square marked is not red')
+    if (!arrows().includes('#ffaa00')) throw new Error('marking a square lost the arrow')
+    if (!marks.shot) await send({ shot: 'marks' })
+    marks.shot = true
+    await draw('d5')
+    if (marked('mark-red').length) throw new Error('marking it again does not clear it')
   }
   const seed = (store, row) =>
     new Promise((ok, no) => {
@@ -94,16 +111,31 @@
     await changed(here, 'Left before solving')
     await press('e4')
     await back(here, 'a press on the board to return')
+    await marks()
     await miss(answer[1])
-    await until('the board back', () => /to move|Solved!/.test(text()) || /Failed/.test(text()), 5000)
-    if (/to move/.test(text())) await click('Show solution')
+    if (await answered(key(pieces(), black()) && null)) {
+      // back over the answer and the wrong move, and on again
+      const shown = placed()
+      await strike('Left')
+      await changed(shown, 'Left from the answer')
+      const wrong = placed()
+      await strike('Left')
+      await back(here, 'Left to where the wrong move was made')
+      await strike('Right')
+      await back(wrong, 'Right to the wrong move')
+      await strike('Down')
+      await back(shown, 'Down to the answer')
+      await strike('Enter')
+      await back(here, 'Enter to take it back')
+      await click('Show solution')
+    }
     // straight over the solution playing itself
-    await until('the verdict', () => /Failed|Solved!/.test(text()), 3000)
+    await until('the verdict', () => ['solved', 'failed'].includes(status()), 3000)
     await strike('Down')
     const last = placed()
     await wait(700)
     if (placed() !== last) throw new Error(`the solution kept moving after a key: ${last} then ${placed()}`)
-    await walk(/Solved!/.test(text()) ? 2 : answer.length)
+    await walk(status() === 'solved' ? 2 : answer.length)
   }
 
   try {
@@ -166,6 +198,7 @@
       document.querySelector('main ul button').click()
       await puzzle()
     })
+    group = 'rest'
     await check('Lesson', async () => {
       await go('/lessons/forks')
       await until('the lesson', () => /knight/i.test(text()))
@@ -173,7 +206,19 @@
       await press('c7')
       await until('the reply', () => pieces().c7 && !button('Hint')?.disabled && placed(), 3000)
       await wait(700)
+      if (!/is correct/.test(text())) throw new Error('the right move is not told as right')
       await walk(2)
+      // a wrong move in a lesson is answered too
+      const here = placed()
+      const mine = Object.keys(pieces()).find((sq) => sq === 'c7')
+      await press(mine)
+      const to = marked('move-dest').map((el) => el.cgKey).find((d) => d !== 'e8' && d !== 'a8')
+      await press(to)
+      if (await answered(null)) {
+        await send({ shot: 'lesson-wrong' })
+        await click('Try again')
+        await back(here, 'Try again to take it back')
+      }
     })
     await check('Lesson against the engine', async () => {
       await go('/lessons/kq-vs-k')
@@ -183,7 +228,7 @@
       const [king] = Object.entries(pieces()).find(([, v]) => v === 'x' + side + 'king')
       const start = placed()
       await press(king)
-      const to = await until('its moves', () => board().querySelector('square.move-dest')?.cgKey)
+      const to = await until('its moves', () => marked('move-dest')[0]?.cgKey)
       await press(to)
       await changed(start, 'my move')
       const mine = placed()
@@ -205,6 +250,13 @@
       await go('/openings/trainer/w')
       await until('the card', () => pieces().e5)
       await walk(2)
+      const here = placed()
+      await move('g2g4')
+      await answered(null)
+      await send({ shot: 'card-wrong' })
+      await click('Try again')
+      await back(here, 'Try again to take it back')
+      if (!arrows().includes('#ffaa00')) throw new Error('the right move is not shown in yellow: ' + arrows())
       await move('g1f3')
       await until('Next', () => button('Next'))
       await walk(3)
@@ -268,6 +320,19 @@
       await go('/review/game?ply=6')
       await until('the game', () => pieces().d4)
       await walk(6)
+      // the mistake tried again: a wrong move is answered, the right one says why
+      await click('Retry')
+      await until('the position before it', () => !pieces().d4)
+      const here = placed()
+      await move('e8e7')
+      await until('the answer', () => /Ke7 is wrong/.test(text()) && /White answers \S+/.test(text()), 12000)
+      if (!arrows().includes('#f85544') || marked('wrong')[0]?.cgKey !== 'e7') throw new Error('the answer is not drawn')
+      await send({ shot: 'review-wrong' })
+      await click('Try again')
+      await back(here, 'Try again to take it back')
+      await move('g8f6')
+      await until('the reason', () => /Nf6 is correct/.test(text()), 5000)
+      await send({ shot: 'review-right' })
     })
     await check('My mistakes', async () => {
       await go('/puzzles/mistakes')

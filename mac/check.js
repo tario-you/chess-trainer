@@ -2,8 +2,9 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, trace, press, pieces, key, count: released } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
   const used = new Set()
+  let misses = 0
   /** which puzzle is on the board, by what is on it */
   const find = () => bank.get(key(pieces(), black()))
   const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
@@ -11,27 +12,41 @@
 
   const solve = async (p, wrongFirst) => {
     const moves = p[2].split(' ')
+    const at0 = pieces()
+    let inHand = false
     if (wrongFirst) {
       // any legal move that isn't the answer: the king or a pawn has one nearly always, the marks on the board say which
       const side = black() ? 'b' : 'w'
       for (const [sq, v] of Object.entries(pieces())) {
         if (v[1] !== side) continue
         await press(sq)
-        const dest = [...board().querySelectorAll('square.move-dest')].map(squareOf)
+        const dest = marked('move-dest').map(squareOf)
         const to = dest.find((d) => sq + d !== moves[1].slice(0, 4))
         if (to && !(v.endsWith('pawn') && /[18]$/.test(to))) { await press(to); break }
         await press(sq)
       }
-      await until('the miss', () => /Not that one|Solved!/.test(text()), 4000)
+      const start = key(at0, black())
+      const said = await answered(start)
       // any mate wins a mate in 1, so there the other move can be right as well
-      if (/Solved!/.test(text())) return false
-      await until('the board back', () => /to move/.test(text()), 4000)
+      if (!said) return false
+      await log(`   ${document.querySelector('[data-testid=coach] .strong, [data-testid=coach]').innerText.split('\n')[0]}. ${said}`)
+      await send({ shot: `wrong-${misses}` })
+      // the three ways to take it back: the button, the keyboard, and just reaching for a piece
+      if (misses % 3 === 0) button('Try again').click()
+      else if (misses % 3 === 1) await strike('Enter')
+      else {
+        await press(moves[1].slice(0, 2))
+        inHand = true
+      }
+      misses++
+      await until('the board back', () => status() === 'playing' && key(pieces(), black()) === start, 4000)
     }
     for (let i = 1; i < moves.length; i += 2) {
-      if (i > 1) await until('the move to be taken', () => /keep going/.test(text()), 4000)
-      await until('my turn', () => /to move/.test(text()), 6000)
+      if (i > 1) await until('the move to be taken', () => / is correct/.test(coach().innerText), 4000)
+      await until('my turn', () => status() === 'playing', 6000)
       await wait(120)
-      await press(moves[i].slice(0, 2))
+      // the piece reached for to take the wrong move back is in hand already
+      if (!inHand || i > 1) await press(moves[i].slice(0, 2))
       await press(moves[i].slice(2, 4))
       if (moves[i][4]) {
         await wait(150)
@@ -41,7 +56,15 @@
       }
       await wait(60)
     }
-    await until('the verdict', () => /Solved!|Failed/.test(text()), 6000)
+    await until('the verdict', () => ['solved', 'failed'].includes(status()), 6000)
+    const why = reasons()
+    if (why.length !== moves.length >> 1) throw new Error(`puzzle ${p[0]}: ${why.length} reasons for ${moves.length >> 1} moves`)
+    if (why.some((w) => !/ .+\.$/.test(w))) throw new Error(`puzzle ${p[0]}: a move without its reason: ${why}`)
+    await log('   ' + why.join(' / '))
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect()
+    if (box('[data-testid=solution]').bottom > box('[data-testid=why]').top + 1) throw new Error('the solution runs over the lines below it')
+    const next = button('Next puzzle').getBoundingClientRect()
+    if (next.bottom > innerHeight || !button('Next puzzle').contains(document.elementFromPoint(next.x + 40, next.y + next.height / 2))) throw new Error('Next puzzle is out of sight')
     return wrongFirst
   }
 
@@ -63,12 +86,12 @@
     for (let n = 0; n < N; n++) {
       const p = await until('a puzzle on the board', () => !/Next puzzle/.test(text()) && /to move/.test(text()) && board() && find(), 12000)
       solve.before = tiles()
-      if (/Weak spot|Measuring|missed this/.test(text())) throw new Error('the tactic is given away before the answer')
+      if (/Weak spot|Measuring|missed this/.test(text()) || reasons().length) throw new Error('the tactic is given away before the answer')
       const again = used.has(p[0])
       used.add(p[0])
       const wrong = await solve(p, [2, 5, 9, 12, 16].includes(n))
       const t = text()
-      if (wrong !== /Failed/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
+      if (wrong !== (coach().dataset.end === 'found') || wrong !== /Correct, you got it!/.test(t)) throw new Error(`puzzle ${p[0]}: wrong=${wrong} but the screen says otherwise`)
       if (tiles() !== String(n + 1)) throw new Error(`day count is ${tiles()} after ${n + 1}`)
       const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
       await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${why} · ${/Level \d+/.exec(t)?.[0] ?? 'finding ' + /\d+%/.exec(t)?.[0]}`)

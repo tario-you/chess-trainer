@@ -748,7 +748,15 @@
     "backupDamaged": "Esta copia está dañada y no se ha podido restaurar. No se ha cambiado nada.",
     "backupReadError": "No se ha podido restaurar este archivo. No se ha cambiado nada. Vuelve a intentarlo.",
     "chartSummary": "Del {{from}} al {{to}}: empezó en {{first}}, ahora {{last}}, mínimo {{min}}, máximo {{max}}.",
-    "date": "Fecha"
+    "date": "Fecha",
+    "github": {
+      "title": "Progreso en GitHub",
+      "saved": "Guardado {{when}}",
+      "saving": "Guardando…",
+      "failed": "Aún sin guardar: {{error}}. Se reintenta solo.",
+      "now": "Guardar ahora",
+      "open": "Abrir en GitHub"
+    }
   },
   "settings": {
     "title": "Ajustes",

@@ -1,18 +1,43 @@
 #!/bin/bash
-# Plays the installed web files in the real web view, unseen and silent: bash mac/check.sh [pictures folder]
-set -euo pipefail
+# Plays the built web files in the real web view, unseen and silent: bash mac/check.sh [pictures folder]
+# Four windows at once, each an app of its own with its own storage: the trainer, the puzzle screens, the other
+# boards, and progress on GitHub (on the branch "check" of chess-progress, removed again). ONLY="play keys" picks some.
+set -uo pipefail
 cd "$(dirname "$0")/.."
-out="${1:-mac/build/shots}"; mkdir -p "$out"
-app="mac/build/Check.app"
-rm -rf "$app"; mkdir -p "$app/Contents/MacOS"
-cp -R "mac/build/Open Chess.app/Contents/Resources" "$app/Contents/Resources"
-sed 's/com.tarioyou.openchess/com.tarioyou.openchess.check/; s/>OpenChess</>Check</' "mac/build/Open Chess.app/Contents/Info.plist" > "$app/Contents/Info.plist"
-swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/check.swift -o "$app/Contents/MacOS/Check"
-codesign --force --sign - "$app" 2>/dev/null
-out="$(cd "$out" && pwd)"
-# its own storage, on disk as the app's is: a first launch with nothing saved, then a second one
-rm -rf ~/Library/WebKit/com.tarioyou.openchess.check ~/Library/Caches/com.tarioyou.openchess.check
-play() { "$app/Contents/MacOS/Check" "mac/$1.js" "$out"; }
-# "keys": only the arrow keys, on every board
-if [ "${ONLY:-}" != keys ]; then play check; play check-restart; rm -rf ~/Library/WebKit/com.tarioyou.openchess.check; fi
-[ "${ONLY:-}" = play ] || play check-keys
+out="${1:-mac/build/shots}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
+bin="mac/build/check-bin"
+swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/progress.swift mac/check.swift -o "$bin" || exit 1
+ready() { # name: an app of its own, as on a first launch
+  local app="mac/build/Check-$1.app" id="com.tarioyou.openchess.check.$1"
+  rm -rf "$app"; mkdir -p "$app/Contents/MacOS"
+  cp -Rc "mac/build/Open Chess.app/Contents/Resources" "$app/Contents/Resources"
+  sed "s/com.tarioyou.openchess/$id/; s/>OpenChess</>Check</" "mac/build/Open Chess.app/Contents/Info.plist" > "$app/Contents/Info.plist"
+  cp "$bin" "$app/Contents/MacOS/Check"
+  codesign --force --sign - "$app" 2>/dev/null
+  empty "$1"
+}
+empty() { rm -rf ~/Library/WebKit/com.tarioyou.openchess.check."$1" ~/Library/Caches/com.tarioyou.openchess.check."$1"; }
+run() { "mac/build/Check-$1.app/Contents/MacOS/Check" "mac/$2.js" "$out"; }
+play() { ready play; run play check && run play check-restart; }
+keys() { ready keys; PART=puzzles run keys check-keys; }
+rest() { ready rest; PART=rest run rest check-keys; }
+github() {
+  ready github
+  local at; at="repos/$(gh api user --jq .login)/chess-progress/git/refs/heads/check"
+  gh api -X DELETE "$at" >/dev/null 2>&1
+  export CHECK_BRANCH=check
+  PART=first run github check-github && { empty github; PART=second run github check-github; }
+  local code=$?
+  gh api -X DELETE "$at" >/dev/null 2>&1
+  return $code
+}
+bad=0; pids=(); names=(${ONLY:-play keys rest github})
+for n in "${names[@]}"; do "$n" > "$out/$n.log" 2>&1 & pids+=($!); done
+for i in "${!pids[@]}"; do
+  wait "${pids[$i]}" && code=0 || code=$?
+  sed "s/^/${names[$i]}: /" "$out/${names[$i]}.log"
+  echo "${names[$i]}: exit $code"
+  [ "$code" = 0 ] || bad=1
+  empty "${names[$i]}"
+done
+exit $bad

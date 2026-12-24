@@ -22,6 +22,8 @@ window.checkTools = (() => {
       const r = indexedDB.open('open-chess')
       r.onerror = () => no(r.error)
       r.onsuccess = () => {
+        // asked before the app made its tables: an open connection here would keep it from making them
+        if (!r.result.objectStoreNames.contains(store)) return r.result.close(), ok([])
         const q = r.result.transaction(store).objectStore(store).getAll()
         q.onsuccess = () => {
           r.result.close()
@@ -105,6 +107,34 @@ window.checkTools = (() => {
     return at
   }
   const key = (at, blackToMove) => (blackToMove ? 'b ' : 'w ') + Object.keys(at).sort().map((k) => k + at[k][0] + at[k][1]).join('')
+  /** the marks on the board: chessground hides the squares it no longer needs rather than remove them */
+  const marked = (cls) => [...board().querySelectorAll('square.' + cls)].filter((el) => el.style.display !== 'none')
+  /** the panel that says how a puzzle stands */
+  const coach = () => document.querySelector('[data-testid=coach]')
+  const status = () => coach()?.dataset.status
+  /** the opponent's answer to the wrong move just made, once it is on the board: what the panel says, checked against the board */
+  const answered = async (from) => {
+    await until('the answer to a wrong move', () => ['refuted', 'solved'].includes(status()), 12000)
+    if (status() === 'solved') return null
+    await drawn()
+    const said = document.querySelector('[data-testid=answer]').innerText.replace(/\n+/g, ' ')
+    const reply = /(White|Black) answers (\S+)/.exec(said)
+    if (!reply && !/draw/.test(said)) throw new Error('no answer to the wrong move: ' + said)
+    if (reply && said.trim() === reply[0]) throw new Error('an answer without a reason: ' + said)
+    if (!/ is wrong/.test(coach().innerText)) throw new Error('the panel does not say the move is wrong')
+    if (!marked('wrong').length) throw new Error('the wrong move is not marked')
+    if (reply && !arrows().includes('#f85544')) throw new Error('no red arrow for the answer: ' + arrows())
+    if (reply && Object.keys(pieces()).length && key(pieces(), black()) === from) throw new Error('the answer is not on the board')
+    return said
+  }
+  /** every move of the solution with its reason, as the panel tells them */
+  const reasons = () => [...document.querySelectorAll('[data-testid=solution] li > button:first-child')].map((b) => b.innerText.replace(/\s+/g, ' ').trim())
+  const arrows = () => [...document.querySelectorAll('main .cg-shapes [stroke]')].map((l) => l.getAttribute('stroke'))
+  /** the right button: a drag draws an arrow, a press marks a square */
+  const draw = async (a, b = a) => {
+    await send({ right: [...at(a), ...at(b)] })
+    await drawn()
+  }
   /** a real key press, as the keyboard makes it */
   const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'] }
   const strike = async (name) => {
@@ -112,5 +142,5 @@ window.checkTools = (() => {
     await drawn()
     return owner
   }
-  return { send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pieces, key, strike, count: () => released }
+  return { marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pieces, key, strike, count: () => released }
 })()
