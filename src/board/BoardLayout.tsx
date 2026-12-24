@@ -60,7 +60,7 @@ function PanelButton() {
   const label = t(off ? 'nav.showPanel' : 'nav.hidePanel')
   return (
     <button className="btn btn-ghost panel-button" onClick={() => useSettings.setState({ noPanel: !off })} aria-label={label} title={label}>
-      <SidebarSimple size={22} weight="bold" mirrored />
+      <SidebarSimple size={22} weight="bold" className="-scale-x-100" />
     </button>
   )
 }

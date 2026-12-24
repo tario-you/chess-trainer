@@ -747,7 +747,7 @@ cg-board square[class*='mark-'] {
     place-items: center;
     position: fixed;
     right: 1px;
-    bottom: 14px;
+    bottom: 8px;
     z-index: var(--z-nav);
     width: 26px;
     min-width: 0;
