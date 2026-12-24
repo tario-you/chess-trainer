@@ -49,7 +49,6 @@
     await changed(here, 'Up to go to the start')
     const first = placed()
     await strike('Left')
-    await wait(60)
     if (placed() !== first) throw new Error('Left moved before the start')
     await strike('Down')
     await back(here, 'Down to go to the end')
@@ -101,10 +100,9 @@
     // straight over the solution playing itself
     await until('the verdict', () => /Failed|Solved!/.test(text()), 3000)
     await strike('Down')
-    await wait(80)
     const last = placed()
     await wait(700)
-    if (placed() !== last) throw new Error('the solution kept moving after a key')
+    if (placed() !== last) throw new Error(`the solution kept moving after a key: ${last} then ${placed()}`)
     await walk(/Solved!/.test(text()) ? 2 : answer.length)
   }
 
@@ -229,7 +227,7 @@
       await walk(4)
     })
     await check('Against a bot', async () => {
-      await go('/play/bot/pip')
+      await go('/play/bot/pip?color=w')
       await until('my side', () => pieces().e2 && !black())
       const start = placed()
       await move('e2e4')

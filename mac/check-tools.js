@@ -60,14 +60,17 @@ window.checkTools = (() => {
       },
       true,
     )
+  /** an eye sees what a press did only once it is drawn */
+  const drawn = async () => {
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
+  }
   const press = async (sq) => {
     const before = released
     trace.push(sq)
     await send({ press: at(sq) })
     // a hand lets go of one square before it presses the next: on a busy Mac the events can lag behind
     await until(`the press on ${sq}`, () => released > before, 5000)
-    // and an eye sees what the press did only once it is drawn
-    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
+    await drawn()
   }
   /** the pieces on the board as square to piece, read off the screen */
   const pieces = () => {
@@ -104,6 +107,10 @@ window.checkTools = (() => {
   const key = (at, blackToMove) => (blackToMove ? 'b ' : 'w ') + Object.keys(at).sort().map((k) => k + at[k][0] + at[k][1]).join('')
   /** a real key press, as the keyboard makes it */
   const KEYS = { Left: [123, '\uF702'], Right: [124, '\uF703'], Down: [125, '\uF701'], Up: [126, '\uF700'], Enter: [36, '\r'] }
-  const strike = (name) => send({ key: KEYS[name] })
+  const strike = async (name) => {
+    const owner = await send({ key: KEYS[name] })
+    await drawn()
+    return owner
+  }
   return { send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pieces, key, strike, count: () => released }
 })()
