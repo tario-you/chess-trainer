@@ -209,7 +209,7 @@
       const here = placed()
       await miss(p[2].split(' ')[1])
       if (await answered(null)) {
-        if (!/ is wrong\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        if (!/ is wrong\s*−\d+\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
         await send({ shot: 'focus-wrong' })
         bar('Try again').click()
         await back(here, 'Try again on the bar')
