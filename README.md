@@ -9,7 +9,7 @@
 > - **The arrow keys**, or A and D, or H and L, walk through the moves on every board; each sidebar has a button that hides it, and Z hides both. The right button draws yellow arrows and marks squares red.
 > - **Mac app:** `bash mac/build.sh` puts it in `/Applications`; `bash mac/check.sh` plays it unseen; `bash mac/ship.sh "Rated"` builds a change, plays the one screen it is on, pushes and installs it, and plays the rest after.
 > - **iPhone app:** `bash ios/build.sh` signs it with your Xcode account and installs it (set your team in `ios/project.yml`); `bash ios/check.sh` plays it in a simulator.
-> - **Progress on GitHub:** the Mac app keeps your progress in a private `chess-progress` repository of your own, through the [`gh`](https://cli.github.com) you are signed in with. No token is stored. The iPhone app saves to the same repository with a key you make on github.com for it alone, kept in the phone's Keychain.
+> - **Progress on GitHub:** the Mac app keeps your progress in a private `chess-progress` repository of your own, through the [`gh`](https://cli.github.com) you are signed in with. No token is stored. On the same Wi-Fi the iPhone app saves to it, and has puzzles explained, through the open Mac app: the two share a key that `ios/build.sh` makes, so there is nothing to set up. To save away from the Mac too, make a key on github.com for this one repository (Profile > Connect GitHub), kept in the phone's Keychain.
 >
 > `git pull upstream main` brings Open Chess's updates.
 

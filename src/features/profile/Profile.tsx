@@ -521,22 +521,21 @@ function SyncPanel({ lang }: { lang: string }) {
 /** Progress in the user's own GitHub repository (the Mac and phone apps): it saves itself, this says when it last did. */
 function GithubPanel({ lang }: { lang: string }) {
   const { t } = useTranslation()
-  const { repo, syncing, lastSync, error } = useGithub()
-  if (error === NOT_CONNECTED)
-    return (
-      <Panel className="p-4">
-        <SectionTitle className="mb-2">{t('profile.github.title')}</SectionTitle>
-        <button className="btn btn-primary w-full" onClick={connectGithub} data-testid="github">
-          <GithubLogo size={18} weight="bold" /> {t('profile.github.connect')}
-        </button>
-      </Panel>
-    )
+  const { repo, key, syncing, lastSync, error } = useGithub()
+  const connect = !key && (
+    <div className="mt-3">
+      <button className="btn w-full" onClick={connectGithub}>
+        <GithubLogo size={18} weight="bold" /> {t('profile.github.connect')}
+      </button>
+      <p className="mt-2 text-ui text-fg-2">{t('profile.github.away')}</p>
+    </div>
+  )
   return (
     <Panel className="p-4">
       <SectionTitle className="mb-2">{t('profile.github.title')}</SectionTitle>
       <p className="text-ui text-fg-2" role="status" data-testid="github">
         {error ? (
-          t('profile.github.failed', { error })
+          error === NOT_CONNECTED ? t('profile.github.noMac') : t('profile.github.failed', { error })
         ) : syncing || !lastSync ? (
           t('profile.github.saving')
         ) : (
@@ -553,6 +552,7 @@ function GithubPanel({ lang }: { lang: string }) {
           </a>
         )}
       </div>
+      {connect}
     </Panel>
   )
 }

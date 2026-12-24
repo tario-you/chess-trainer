@@ -428,6 +428,7 @@
     "explainMissing": "这台 Mac 上没有 Claude Code。",
     "explainSignedOut": "Claude Code 已退出登录。请先登录一次，再试。",
     "explainFailed": "Claude Code 没有回应，请再试一次。",
+    "explainAway": "讲解要用你的 Mac：在 Mac 上打开 Open Chess，并连同一个 Wi-Fi。",
     "whatIf": "如果走 {{san}} 呢？",
     "whatIfHow": "退回去随便走一个子，看看引擎怎么应对。",
     "backToSolution": "回到正解",
@@ -796,6 +797,8 @@
     "chartSummary": "从 {{from}} 到 {{to}}：起始 {{first}}，当前 {{last}}，最低 {{min}}，最高 {{max}}。",
     "date": "日期",
     "github": {
+      "noMac": "尚未保存。在 Mac 上打开 Open Chess，并连同一个 Wi-Fi，就会自动保存。",
+      "away": "不在 Mac 旁边时，用它来保存。",
       "connect": "连接 GitHub",
       "title": "GitHub 上的进度",
       "saved": "上次保存：{{when}}",

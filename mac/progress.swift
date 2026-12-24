@@ -1,6 +1,7 @@
 // Progress in a private GitHub repository of the user's own: the page asks (src/sync/github.ts). On the Mac the `gh`
-// command they are signed in with carries it, and no token is read or kept; on the phone a key they made for this
-// one repository does (ios/GitHubKey.swift). The page reaches that repository only.
+// command they are signed in with carries it, and no token is read or kept; the phone goes through the Mac app when it is
+// near (ios/Mac.swift), else a key they made for this one repository does (ios/GitHubKey.swift). The page reaches that
+// repository only.
 import Foundation
 import WebKit
 
@@ -44,9 +45,9 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
         return code.map { ($0, body) } ?? (0, said)
     }
     #else
-    /// One call: the HTTP status (0 when offline, 401 without a key) and the body.
+    /// One call: the HTTP status (0 when offline or without a key) and the body.
     private func send(_ method: String, _ path: String, raw: Bool = false, input: String? = nil) -> (Int, String) {
-        guard let key = GitHubKey.read() else { return (401, "not connected") }
+        guard let key = GitHubKey.read() else { return (0, "not connected") }
         var r = URLRequest(url: URL(string: GitHubKey.api + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         r.httpMethod = method
         r.httpBody = input.map { Data($0.utf8) }
@@ -60,6 +61,22 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
         }.resume()
         done.wait()
         return answer
+    }
+
+    /// The Mac's answer when it is near and has one. A sync keeps to the way its `open` found.
+    private var near = false
+    private func mac(_ m: [String: Any]) -> (Int, String)? {
+        guard m["open"] != nil || near else { return nil }
+        var said: (Int, String)?
+        let done = DispatchSemaphore(value: 0)
+        let asked = Mac("progress", m, limit: 60) { a in
+            if case .reply(let r) = a, let status = r["status"] as? Int, let body = r["body"] as? String { said = (status, body) }
+            done.signal()
+        }
+        if asked != nil { done.wait() }
+        // a Mac that is there but cannot reach GitHub is as good as none
+        near = said.map { $0.0 != 0 } ?? false
+        return near ? said : nil
     }
     #endif
 
@@ -95,8 +112,14 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
             DispatchQueue.main.async { GitHubKey.ask() }
             return (200, "")
         }
+        if let said = mac(m) {
+            // the page offers the key while there is none, for the days away from the Mac
+            return m["open"] != nil && said.0 == 200 && GitHubKey.read() == nil ? (200, said.1.replacingOccurrences(of: "}", with: ",\"key\":false}")) : said
+        }
         #endif
         if m["open"] != nil { return open() }
+        // asked on behalf of a phone, or of a page whose Mac went away in the middle: nobody opened it here yet
+        if repo == nil, case let opened = open(), opened.0 != 200 { return opened }
         guard let repo, let method = m["method"] as? String, let path = m["path"] as? String,
               ["GET", "POST", "PATCH"].contains(method),
               path.range(of: #"^(contents/\w+\.json\?ref=[0-9a-f]+|git/(ref|refs)/heads/[\w-]+|git/refs|git/trees|git/commits(/[0-9a-f]+)?)$"#, options: .regularExpression) != nil
@@ -106,9 +129,13 @@ final class Progress: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == scheme, let body = m.body as? [String: Any] else { return replyHandler(nil, "refused") }
+        reply(body) { r in DispatchQueue.main.async { replyHandler(r, nil) } }
+    }
+
+    func reply(_ body: [String: Any], then: @escaping ([String: Any]) -> Void) {
         queue.async {
             let (status, text) = self.answer(body)
-            DispatchQueue.main.async { replyHandler(["status": status, "body": text], nil) }
+            then(["status": status, "body": text])
         }
     }
 }

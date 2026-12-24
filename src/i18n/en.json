@@ -428,6 +428,7 @@
     "explainMissing": "Claude Code isn't on this Mac.",
     "explainSignedOut": "Claude Code is signed out. Sign in to it once, then try again.",
     "explainFailed": "Claude Code didn't answer. Try again.",
+    "explainAway": "Explain needs your Mac: open Open Chess there, on the same Wi-Fi.",
     "whatIf": "What if {{san}}?",
     "whatIfHow": "Go back and move any piece to see what the engine answers.",
     "backToSolution": "Back to the solution",
@@ -796,6 +797,8 @@
     "chartSummary": "From {{from}} to {{to}}: started at {{first}}, now {{last}}, lowest {{min}}, highest {{max}}.",
     "date": "Date",
     "github": {
+      "noMac": "Not saved yet. Open Open Chess on your Mac, on the same Wi-Fi, and it saves by itself.",
+      "away": "This is for saving away from your Mac.",
       "connect": "Connect GitHub",
       "title": "Progress on GitHub",
       "saved": "Last saved {{when}}",

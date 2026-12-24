@@ -29,6 +29,9 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
     }
 
+    // also after the phone's one question about the local network: only then can the Mac be reached
+    func sceneDidBecomeActive(_ scene: UIScene) { page.web?.evaluateJavaScript("window.syncProgress?.()") }
+
     // what was played in the last seconds goes to GitHub before the phone puts the app to sleep
     func sceneDidEnterBackground(_ scene: UIScene) {
         var task = UIBackgroundTaskIdentifier.invalid
@@ -44,6 +47,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
 final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private(set) var web: WKWebView!
     private let progress = Progress()
+    private let explain = ExplainThere()
 
     override func loadView() {
         let config = WKWebViewConfiguration()
@@ -51,10 +55,12 @@ final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsInlineMediaPlayback = true
         config.userContentController.addScriptMessageHandler(progress, contentWorld: .page, name: "progress")
+        config.userContentController.addScriptMessageHandler(explain, contentWorld: .page, name: "explain")
         #if DEBUG
         // ios/check.sh plays the page with this
         if let js = ProcessInfo.processInfo.environment["CHECK_JS"] {
             config.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            config.userContentController.add(Said(), name: "check")
         }
         #endif
         web = WKWebView(frame: .zero, configuration: config)
@@ -76,14 +82,6 @@ final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    override func viewDidAppear(_ animated: Bool) {
-        // asked once; after that the Profile page has the button
-        if GitHubKey.read() == nil, !UserDefaults.standard.bool(forKey: "asked") {
-            UserDefaults.standard.set(true, forKey: "asked")
-            GitHubKey.ask()
-        }
-    }
-
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     // links to other sites open in the browser
@@ -101,3 +99,10 @@ final class Page: UIViewController, WKNavigationDelegate, WKUIDelegate {
     // the system ends a page that took too much memory while away
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 }
+
+#if DEBUG
+/// What the script of ios/check.sh has to say.
+final class Said: NSObject, WKScriptMessageHandler {
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { print("phone:", m.body); fflush(stdout) }
+}
+#endif

@@ -46,11 +46,16 @@ $([ -f "$app/Contents/Resources/Assets.car" ] && echo "<key>CFBundleIconName</ke
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-if kept app mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift mac/check.swift; then
-  swiftc -O -swift-version 5 mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift -o "$at/OpenChess" & one=$!
-  swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift mac/check.swift -o "$at/Check"
+src=(mac/main.swift mac/files.swift mac/progress.swift mac/explain.swift mac/link.swift mac/phone.swift)
+if kept app "${src[@]}" mac/check.swift; then
+  swiftc -O -swift-version 5 "${src[@]}" -o "$at/OpenChess" & one=$!
+  swiftc -O -swift-version 5 -D CHECK "${src[@]}" mac/check.swift -o "$at/Check"
   wait $one; touch "$at/done"
 fi
 cp "$at/OpenChess" "$app/Contents/MacOS/OpenChess"; cp "$at/Check" mac/build/check-bin
-codesign --force --sign - "$app"
+# the firewall lets a Developer ID in without asking, and no other certificate of one's own (the phone calls: mac/phone.swift);
+# signed by nobody the app is the same, and the first call from the phone asks
+ids="$(security find-identity -v -p codesigning | grep "Developer ID Application" || true)"
+id="$( (grep BF9Z3WACSH <<< "$ids" || cat <<< "$ids") | awk 'NR == 1 {print $2}')"
+codesign --force --timestamp=none --sign "${id:--}" "$app"
 [ "${INSTALL:-1}" = 0 ] || { rm -rf "/Applications/Open Chess.app"; cp -R "$app" /Applications/; echo "installed /Applications/Open Chess.app"; }

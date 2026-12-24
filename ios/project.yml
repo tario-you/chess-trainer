@@ -21,8 +21,11 @@ targets:
     sources:
       - App.swift
       - GitHubKey.swift
+      - Mac.swift
       - ../mac/files.swift
       - ../mac/progress.swift
+      - ../mac/link.swift
+      - build/link.json
       - build/Assets.xcassets
       - path: build/web
         type: folder
@@ -42,6 +45,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: To save your progress and explain puzzles through Open Chess on your Mac.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     entitlements:
       path: build/OpenChess.entitlements
