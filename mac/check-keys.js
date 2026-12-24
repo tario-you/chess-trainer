@@ -311,10 +311,10 @@
       await wait(1500)
       await walk(1)
     })
-    const mv = (ply, color, quality, bestUci = null) => ({ ply, san: '?', uci: '', color, quality, loss: 0, accuracy: 0, bestUci, bestSan: null, scoreAfter: { cp: 0 } })
+    const mv = (ply, color, quality, best = {}) => ({ ply, san: '?', uci: '', color, quality, loss: 0, accuracy: 0, bestUci: null, bestSan: null, ...best, scoreAfter: { cp: 0 } })
     await seed('games', {
       id: 'game', source: 'bot', pgn: '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 *', white: 'Bot', black: 'You', result: '*', userColor: 'b', date: Date.now(),
-      review: { depth: 12, accuracy: { white: 90, black: 70 }, moves: [mv(1, 'w', 'book'), mv(2, 'b', 'book'), mv(3, 'w', 'best'), mv(4, 'b', 'best'), mv(5, 'w', 'best'), mv(6, 'b', 'mistake', 'g8f6')], curve: [50, 50, 50, 50, 50, 50, 50] },
+      review: { depth: 12, accuracy: { white: 90, black: 70 }, moves: [mv(1, 'w', 'book'), mv(2, 'b', 'book'), mv(3, 'w', 'best'), mv(4, 'b', 'best'), mv(5, 'w', 'best'), mv(6, 'b', 'mistake', { san: 'Nd4', uci: 'c6d4', bestUci: 'g8f6', bestSan: 'Nf6' })], curve: [50, 50, 50, 50, 50, 50, 50] },
     })
     await check('Game review', async () => {
       await go('/review/game?ply=6')
