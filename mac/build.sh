@@ -13,6 +13,11 @@ for s in 16 32 128 256 512; do
   sips -z $((s * 2)) $((s * 2)) mac/icon.png --out "mac/build/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns mac/build/icon.iconset -o "$app/Contents/Resources/icon.icns"
+# the layered icon, with its own look on a Mac with dark icons; it takes Xcode, and without it the plain one stands
+if xcrun --find actool >/dev/null 2>&1; then
+  xcrun actool mac/AppIcon.icon --compile "$app/Contents/Resources" --app-icon AppIcon --output-partial-info-plist mac/build/icon.plist \
+    --platform macosx --minimum-deployment-target 14.0 --target-device mac >/dev/null
+fi
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -21,6 +26,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Open Chess</string>
 <key>CFBundleExecutable</key><string>OpenChess</string>
 <key>CFBundleIconFile</key><string>icon</string>
+$([ -f "$app/Contents/Resources/Assets.car" ] && echo "<key>CFBundleIconName</key><string>AppIcon</string>")
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$(node -p "require('./package.json').version")</string>
 <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>

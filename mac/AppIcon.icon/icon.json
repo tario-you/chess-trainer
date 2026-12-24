@@ -1,0 +1,12 @@
+{
+  "fill-specializations": [{ "value": { "solid": "srgb:0.90980,0.26275,0.16471,1.00000" } }, { "appearance": "dark", "value": { "solid": "srgb:0.90980,0.26275,0.16471,1.00000" } }],
+  "groups": [
+    {
+      "layers": [{ "glass": false, "image-name": "knight.png", "name": "knight" }],
+      "shadow": { "kind": "none", "opacity": 0.5 },
+      "specular": false,
+      "translucency": { "enabled": false, "value": 0.5 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}
