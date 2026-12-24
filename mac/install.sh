@@ -5,7 +5,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 new="mac/build/Open Chess.app"; old="/Applications/Open Chess.app"; id=com.tarioyou.openchess
 [ -x "$new/Contents/MacOS/OpenChess" ] || { echo "no build"; exit 1; }
-pid() { pgrep -x OpenChess | head -1; }
+# the installed one, never a build another check has open
+pid() { pgrep -f "^$old/Contents/MacOS/OpenChess" | head -1; }
 front() { lsappinfo info -only bundleid "$(lsappinfo front)" | grep -q "\"$id\""; }
 away=0
 while [ -n "$(pid)" ] && [ $away -lt 3 ]; do front && away=0 || away=$((away + 1)); sleep 1; done
