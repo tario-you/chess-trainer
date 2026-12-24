@@ -1,3 +1,4 @@
+import { useRoom } from '../../ui/useRoom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -126,6 +127,7 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
   })
 
   useKept<Given>(slot, past ? null : puzzle && { puzzle, delta }, pz)
+  const panel = useRoom<HTMLDivElement>()
   const ex = useExplain(shown, pz, rating ?? 1200)
 
   const done = pz.status === 'solved' || pz.status === 'failed'
@@ -150,8 +152,8 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
       board={shown ? <PuzzleBoard key={past ? `${past.row.id}${past.from ? '' : ' again'}` : key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       turn={<PuzzleTurnBar pz={pz} onNext={onNext} onPrev={onPrev} ex={ex} nextLabel={daily ? t('puzzles.more') : undefined} points={points} />}
       side={
-        <Panel className="flex flex-col overflow-y-auto">
-          <div className="border-b border-line p-4">
+        <Panel ref={panel} className="fit-room flex flex-col overflow-y-auto">
+          <div className="border-b border-line p-4 max-lg:py-2">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-extrabold">{title}</h1>
               {rating !== null && !daily && (

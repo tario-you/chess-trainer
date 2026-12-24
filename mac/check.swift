@@ -50,6 +50,9 @@ final class Reports: NSObject, WKScriptMessageHandlerWithReply {
                 window.sendEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, characters: k[1] as! String, charactersIgnoringModifiers: k[1] as! String, isARepeat: false, keyCode: UInt16(k[0] as! Int))!)
             }
             replyHandler("\(type(of: window.firstResponder ?? window))", nil)
+        } else if let size = body["size"] as? [Double] {
+            app!.window.setContentSize(NSSize(width: size[0], height: size[1]))
+            replyHandler(true, nil)
         } else if let code = body["exit"] as? Int {
             fflush(stdout)
             exit(Int32(code))

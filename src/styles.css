@@ -291,6 +291,12 @@ h1[tabindex='-1']:focus,
 
 /* The one scroll container of every route. The bottom bar covers its last 56px on phones:
    the padding keeps content above it and scroll-padding keeps focused controls out from under it. */
+/* nothing bounces past its end */
+html,
+body,
+.app-main {
+  overscroll-behavior: none;
+}
 .app-main {
   scrollbar-gutter: stable;
   padding-bottom: calc(var(--bottom-nav) + var(--inset-bottom));
@@ -735,6 +741,90 @@ cg-board square[class*='mark-'] {
   [data-no-panel] .board-layout:not([data-keep-side]) .bl-side {
     display: none;
   }
+}
+
+/* On a phone the board stands still and the page never scrolls: what is under the board gets the rest of the
+   screen, fits itself into it where it can (ui/useRoom.ts), and else scrolls by itself. */
+@media (max-width: 1023.98px) and (min-height: 600px) {
+  .board-layout {
+    --free: calc(100dvh - var(--inset-top) - var(--inset-bottom) - var(--bottom-nav));
+    height: var(--free);
+    gap: 0.5rem;
+    overflow: hidden;
+  }
+  .bl-board {
+    flex: none;
+    max-width: max(260px, calc(var(--free) - var(--bars) * var(--bar) - 310px));
+  }
+  .bl-side {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 0.5rem;
+  }
+  .bl-side:has(> .fit-room) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .bl-side > .fit-room {
+    min-height: 0;
+  }
+  /* the buttons in one row, the main one last and widest */
+  .fit-room .acts {
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+  }
+  .fit-room .acts .btn {
+    flex: 1 1 auto;
+    min-width: 36px;
+    height: 52px;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 2px;
+    white-space: normal;
+    text-align: center;
+    font-size: 11px;
+    line-height: 13px;
+  }
+  .fit-room[data-tight] .acts .btn {
+    height: 44px;
+  }
+  .fit-room[data-tight] [role='status'] > div > svg {
+    width: 26px;
+    height: 26px;
+  }
+  .fit-room[data-tight] :is([data-testid='answer'], [data-testid='whatif'] > div:first-child) {
+    margin-top: 4px;
+    padding: 6px 10px;
+  }
+  .fit-room .acts .btn > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .fit-room .acts .btn-lg {
+    order: 1;
+    flex-grow: 3;
+    flex-direction: row;
+    gap: 6px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 400px) {
+  .fit-room .acts .btn-lg {
+    font-size: 15px;
+  }
+  .fit-room .acts .btn-lg > svg {
+    display: none;
+  }
+}
+.moves-row {
+  scrollbar-width: none;
+}
+.moves-row > button {
+  flex: none;
 }
 
 /* it hides the panel right of the board, from the margin beside it */

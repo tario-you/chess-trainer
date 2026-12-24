@@ -184,6 +184,12 @@ window.checkTools = (() => {
   const offPage = () => {
     const main = document.querySelector('main'), side = main?.querySelector('.bl-side')
     if (!side) return null
+    if (innerWidth < 1024) {
+      // a phone: the page stands still, and a puzzle's panel holds all it says
+      const fit = side.querySelector('.fit-room')
+      for (const el of [main, ...(fit ? [side, fit] : [])]) if (el.scrollHeight - el.clientHeight > 1) return `the phone's ${el === main ? 'page' : 'panel'} scrolls by ${el.scrollHeight - el.clientHeight}`
+      return null
+    }
     const room = innerHeight - 32, box = side.getBoundingClientRect(), over = (el) => el.scrollHeight - el.clientHeight
     if (over(main) > 1) return `the page scrolls by ${over(main)}`
     // whose move it is stands at the foot of the board, on the page, as wide as the board

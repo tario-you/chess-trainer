@@ -316,6 +316,52 @@
       await wait(300)
       if (!(await meaning('Intermezzo')).startsWith('Intermezzo. A surprise move')) throw new Error('intermezzo is not explained')
     })
+    await check('A phone, where nothing scrolls', async () => {
+      const root = document.documentElement.style
+      const fits = async (what) => {
+        await wait(350)
+        if (offPage()) throw new Error(`${what}: ${offPage()}`)
+        const bar = [...document.querySelectorAll('nav')].at(-1).getBoundingClientRect().top
+        for (const b of document.querySelectorAll('.acts .btn')) {
+          const r = b.getBoundingClientRect()
+          if (r.bottom > bar + 1 || r.width < 36 || b.scrollWidth > b.clientWidth + 1) throw new Error(`${what}: ${b.innerText} is cut off`)
+        }
+      }
+      try {
+        for (const [phone, w, h, top, foot] of [['plus', 430, 932, 59, 34], ['small', 375, 667, 20, 0]]) {
+          await send({ size: [w, h] })
+          root.setProperty('--safe-area-inset-top', top + 'px')
+          root.setProperty('--safe-area-inset-bottom', foot + 'px')
+          for (const path of ['/train', '/puzzles/rated']) {
+            const shot = (n) => send({ shot: `phone-${phone}-${path.slice(1).replace('/', '-')}-${n}` })
+            await go(path)
+            await wait(500)
+            if (button('Next')) await click('Next')
+            const p = await choice()
+            await fits('asked')
+            await shot('asked')
+            await miss(p[2].split(' ')[1])
+            await until('the answer', () => ['refuted', 'solved'].includes(status()), 12000)
+            await fits('wrong')
+            await shot('wrong')
+            if (status() === 'refuted') await click('Show solution')
+            await until('the end, its reasons in', () => ['failed', 'solved'].includes(status()) && !/Checking/.test(document.querySelector('[data-testid=coach]').innerText), 15000)
+            await fits('done')
+            await shot('done')
+            const moves = document.querySelectorAll('[data-testid=line] button').length
+            for (let i = 0; i < moves; i++) {
+              document.querySelectorAll('[data-testid=line] button')[i].click()
+              await fits('move ' + (i + 1))
+            }
+          }
+        }
+      } finally {
+        root.removeProperty('--safe-area-inset-top')
+        root.removeProperty('--safe-area-inset-bottom')
+        await send({ size: [1360, 900] })
+        await wait(400)
+      }
+    })
     await check('Each sidebar by itself', async () => {
       await go('/train')
       await until('a puzzle', () => board() && document.querySelector('.panel-button'))

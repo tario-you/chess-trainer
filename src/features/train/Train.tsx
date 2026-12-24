@@ -17,6 +17,7 @@ import { COMEBACK, pickNext, type Pick } from './pick'
 import { learn, motifRating, motifRows, motifsOf, rating, skillFrom, type Skill } from './skill'
 import { recordTraining } from './record'
 import { useGithub } from '../../sync/github'
+import { useWide } from '../play/game/useWide'
 import { useRoom } from '../../ui/useRoom'
 import { PuzzleTurnBar } from '../puzzles/TurnBar'
 import { dropKept, readKept, useKept, type Progress } from '../puzzles/kept'
@@ -150,6 +151,7 @@ export default function Train() {
   const done = pz.status === 'solved' || pz.status === 'failed'
   // on a page too short for all of it: the list of tactics goes first, and only a very long solution asks for more
   const panel = useRoom<HTMLElement>()
+  const wide = useWide()
 
   // a puzzle looked back at shows the skills as they were right after it
   const then = useMemo(() => {
@@ -190,7 +192,7 @@ export default function Train() {
       board={shown ? <PuzzleBoard key={past ? `${past.row.id}${past.from ? '' : ' again'}` : key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       turn={<PuzzleTurnBar pz={pz} onNext={onNext} onPrev={goBack ?? null} ex={ex} skills={told ? skills : undefined} />}
       side={
-        <Panel ref={panel} className="flex flex-col overflow-y-auto">
+        <Panel ref={panel} className="fit-room flex flex-col overflow-y-auto">
           <Skills skills={skills} result={told} />
           <StatusBlock pz={pz} ex={ex} />
 
@@ -225,7 +227,7 @@ export default function Train() {
             <AnalyzeButton puzzle={shown} />
             {told && !told.solved && lesson && (
               <Link to={`/lessons/${lesson[1]}`} className="btn col-span-2">
-                <GraduationCap size={20} weight="bold" /> {t('train.lesson', { motif: t(`themes.${lesson[0]}`) })}
+                <GraduationCap size={20} weight="bold" /> {wide ? t('train.lesson', { motif: t(`themes.${lesson[0]}`) }) : t('nav.learn')}
               </Link>
             )}
           </PuzzleActions>
@@ -250,28 +252,28 @@ interface SkillShown {
 function Skills({ skills, result }: { skills: SkillShown[]; result: Result | null }) {
   const { t } = useTranslation()
   return (
-    <div className="border-b border-line p-4 in-data-tight:py-2" data-testid="skills">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-lg font-extrabold">{t('train.skills')}</h1>
+    <div className="border-b border-line p-4 in-data-tight:py-2 max-lg:py-2" data-testid="skills">
+      <div className={`flex items-baseline justify-between gap-3 ${result ? 'max-lg:in-data-tight:hidden' : ''}`}>
+        <h1 className="text-lg font-extrabold max-lg:text-ui">{t('train.skills')}</h1>
         {/* points lost can stand over a right answer found later: say what they are for */}
         {!(result?.moved && result.solved) && (
           <span className="text-right text-sm text-fg-3">{t(!result ? 'train.skillsHidden' : result.moved ? 'train.skillsFirst' : 'train.skillsSame')}</span>
         )}
       </div>
-      <ul className="mt-1 in-data-tight:mt-0 in-data-tight:flex in-data-tight:flex-wrap in-data-tight:gap-x-5">
+      <ul className="mt-1 in-data-tight:mt-0 in-data-tight:flex in-data-tight:flex-wrap in-data-tight:gap-x-5 max-lg:mt-0 max-lg:flex max-lg:flex-wrap max-lg:gap-x-4">
         {skills.map(({ name, rating, moved }, i) =>
           result ? (
-            <li key={i} className="flex h-10 items-center gap-3 in-data-tight:h-7 in-data-tight:gap-1.5">
-              <span className="min-w-0 flex-1 truncate text-lg font-bold in-data-tight:flex-none in-data-tight:text-ui">{name}</span>
-              <span className="tabular text-xl font-extrabold in-data-tight:text-ui">{rating}</span>
+            <li key={i} className="flex h-10 items-center gap-3 in-data-tight:h-7 in-data-tight:gap-1.5 max-lg:h-7 max-lg:gap-1.5">
+              <span className="min-w-0 flex-1 truncate text-lg font-bold in-data-tight:flex-none in-data-tight:text-ui max-lg:flex-none max-lg:text-ui">{name}</span>
+              <span className="tabular text-xl font-extrabold in-data-tight:text-ui max-lg:text-ui">{rating}</span>
               {moved !== null && (
-                <span className={`pop tabular min-w-14 rounded-md px-2 py-0.5 text-center text-lg font-extrabold in-data-tight:min-w-0 in-data-tight:px-1 in-data-tight:py-0 in-data-tight:text-ui ${moved < 0 ? 'bg-danger-strong text-white' : 'bg-accent text-black'}`}>
+                <span className={`pop tabular min-w-14 rounded-md px-2 py-0.5 text-center text-lg font-extrabold in-data-tight:min-w-0 in-data-tight:px-1 in-data-tight:py-0 in-data-tight:text-ui max-lg:min-w-0 max-lg:px-1 max-lg:py-0 max-lg:text-ui ${moved < 0 ? 'bg-danger-strong text-white' : 'bg-accent text-black'}`}>
                   <Signed n={moved} />
                 </span>
               )}
             </li>
           ) : (
-            <li key={i} className="flex h-10 items-center justify-between" aria-hidden>
+            <li key={i} className="flex h-10 items-center justify-between max-lg:hidden" aria-hidden>
               <span className="h-4 rounded-md bg-raise" style={{ width: `${46 - (i % 3) * 9}%` }} />
               <span className="h-4 w-20 rounded-md bg-raise" />
             </li>

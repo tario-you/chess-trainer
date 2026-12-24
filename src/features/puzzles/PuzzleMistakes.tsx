@@ -1,3 +1,4 @@
+import { useRoom } from '../../ui/useRoom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -59,6 +60,7 @@ export default function PuzzleMistakes() {
         .finally(() => setSettling(false))
     },
   })
+  const panel = useRoom<HTMLDivElement>()
   const ex = useExplain(puzzle, pz, puzzle?.rating ?? 1200)
   const done = pz.status === 'solved' || pz.status === 'failed'
   const counts = useMemo(() => {
@@ -102,8 +104,8 @@ export default function PuzzleMistakes() {
       board={puzzle ? <PuzzleBoard key={`${puzzle.id}-${key}`} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
       turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={last ? t('puzzles.more') : undefined} ex={ex} />}
       side={
-        <Panel className="flex flex-col overflow-y-auto">
-          <div className="flex items-center gap-2 border-b border-line p-4">
+        <Panel ref={panel} className="fit-room flex flex-col overflow-y-auto">
+          <div className="flex items-center gap-2 border-b border-line p-4 max-lg:py-2">
             <h1 className="text-lg font-extrabold">{t('puzzles.mistakes')}</h1>
             {list && (
               <span className="tabular ml-auto text-sm font-semibold text-fg-3">

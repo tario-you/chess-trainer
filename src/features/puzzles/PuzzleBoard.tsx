@@ -7,6 +7,7 @@ import { uciArrow } from '../../board/shapes'
 import { fenTurn, uciLineToSan } from '../../chess/util'
 import { MoveNav } from '../analysis/MoveNav'
 import { TurnFlash } from './TurnBar'
+import { useWide } from '../play/game/useWide'
 import type { Explainer } from './explain'
 import { solverColor, type Puzzle } from './puzzlesData'
 import type { PuzzleState } from './usePuzzle'
@@ -73,7 +74,7 @@ export function PuzzleBoard({ pz, locked = false }: { pz: PuzzleState; locked?: 
 
 /** The two-column button row under a trainer's panel. */
 export function ActionGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 border-t border-line p-3 in-data-tight:gap-1.5 in-data-tight:py-2 in-data-tight:[&_.btn]:min-h-9">{children}</div>
+  return <div className="acts grid grid-cols-2 gap-2 border-t border-line p-3 in-data-tight:gap-1.5 in-data-tight:py-2 in-data-tight:[&_.btn]:min-h-9">{children}</div>
 }
 
 export function NextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
@@ -187,6 +188,7 @@ export function PuzzleActions({
 }) {
   const { t } = useTranslation()
   const done = pz.status === 'solved' || pz.status === 'failed'
+  const wide = useWide()
   const prev = onPrev !== undefined && (
     <button className={`btn ${done && ex ? '' : 'col-span-2'}`} onClick={onPrev ?? undefined} disabled={!onPrev}>
       <ArrowLeft size={20} weight="bold" /> {t('puzzles.prev')}
@@ -196,7 +198,10 @@ export function PuzzleActions({
   return (
     // at hand under a solution longer than the panel, which scrolls behind
     <div className="sticky bottom-0 z-1 shrink-0 bg-panel">
-      <TrainerNav at={pz} />
+      {/* on a phone the row of moves does this once the puzzle is over, and before that it goes when there is no room */}
+      <div className={done ? 'max-lg:hidden' : ''} data-drop={wide ? undefined : 0.5}>
+        <TrainerNav at={pz} />
+      </div>
       <ActionGrid>
         {done ? (
           <>

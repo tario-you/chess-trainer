@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowCounterClockwise, ArrowLeft, ArrowRight, ArrowUUpLeft, ChatText, Eye, Lightbulb } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
 import type { Side } from '../../chess/types'
-import { fenTurn, uciOf } from '../../chess/util'
+import { fenTurn } from '../../chess/util'
 import { useSettings } from '../../settings'
 import type { Explainer } from './explain'
-import { Explanation, reasonText, refutationText, slipText, useTold, whatIfText } from './PuzzleCoach'
+import { Explanation, refutationText, slipText, whatIfText, Why } from './PuzzleCoach'
 import { Signed } from './Signed'
 import type { PuzzleState } from './usePuzzle'
-import { useWhys } from './useWhys'
 
 const turnText = (color: Side) => (color === 'w' ? 'puzzles.yourTurn' : 'puzzles.yourTurnBlack')
 
@@ -178,22 +177,6 @@ function Answer({ pz }: { pz: PuzzleState }) {
   if (!answer) return <>{t('puzzles.answering')}</>
   const { reply } = answer
   return <>{[slipText(answer, t, i18n.language)?.replace(/\.$/, ''), reply && t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), refutationText(answer, t, i18n.language)].filter(Boolean).join('. ') || t('puzzles.incorrect')}</>
-}
-
-/** Why the solver's move on the board is right: the last one at the end, any of them with the arrow keys. */
-function Why({ pz }: { pz: PuzzleState }) {
-  const { t, i18n } = useTranslation()
-  const told = useTold(pz, true)
-  const whys = useWhys(useMemo(() => told.map(({ move, why }) => ({ fen: move.before, uci: uciOf(move), why })), [told]))
-  // on the opponent's reply the move before it is still the one being told
-  const at = told.findLastIndex((m) => m.ply <= pz.ply)
-  if (at < 0) return null
-  const why = whys[at]
-  return (
-    <>
-      {told[at].move.san}: {why ? reasonText(why, t, i18n.language) : t('puzzles.checking')}
-    </>
-  )
 }
 
 const FLASH = 1100

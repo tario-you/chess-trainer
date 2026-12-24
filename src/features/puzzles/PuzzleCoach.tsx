@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Move } from 'chess.js'
@@ -6,6 +6,7 @@ import { ArrowUUpLeft } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
 import type { Target } from '../../chess/tactics'
 import { uciOf } from '../../chess/util'
+import { useWide } from '../play/game/useWide'
 import { describeWhy } from '../review/Coach'
 import { TrainerStatus, useLingering } from './TrainerStatus'
 import type { PuzzleState } from './usePuzzle'
@@ -87,6 +88,7 @@ export function PuzzleCoach({ pz, idle, doneTitle, ex }: { pz: PuzzleState; /** 
   const { status, end, answer, trial } = pz
   const over = status === 'solved' || status === 'failed'
   const told = useTold(pz, over)
+  const wide = useWide()
   const spinner = useLingering(status === 'checking', 200, 400)
   const tried = trial?.[0].move
   const wrong = status === 'wrong' || status === 'refuted'
@@ -128,7 +130,7 @@ export function PuzzleCoach({ pz, idle, doneTitle, ex }: { pz: PuzzleState; /** 
     const title = end === 'solved' ? (doneTitle ?? t('puzzles.solved')) : end === 'found' ? t('puzzles.gotIt') : end === 'shown' ? t('puzzles.theSolution') : tried ? t('puzzles.moveWrong', { san: tried.san }) : t('puzzles.failed')
     const sub = end === 'found' ? t(pz.misses ? 'puzzles.afterMiss' : 'puzzles.afterHint') : undefined
     notice = <TrainerStatus key={end} tone={end === 'missed' ? 'wrong' : 'right'} strong motion="pop" title={title} sub={sub} />
-    body = ex?.open ? <Line pz={pz} /> : <Solution pz={pz} told={told} />
+    body = ex?.open ? <Line pz={pz} /> : wide ? <Solution pz={pz} told={told} /> : <Short pz={pz} />
   } else if (lastTold && status !== 'loading' && status !== 'checking') {
     const why = GIVES_AWAY.has(lastTold.why.key) ? null : reasonText(lastTold.why, t, lang)
     notice = <TrainerStatus key={`c${lastTold.ply}`} tone="right" title={t('puzzles.moveRight', { san: lastTold.move.san })} sub={why ?? undefined} />
@@ -163,8 +165,14 @@ export function PuzzleCoach({ pz, idle, doneTitle, ex }: { pz: PuzzleState; /** 
 
 /** Moves as buttons in a row: each shows its position. */
 function Moves({ pz, from, to }: { pz: PuzzleState; from: number; to: { san: string }[] }) {
+  const row = useRef<HTMLDivElement>(null)
+  // one row on a phone: the move on the board stays in sight
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>('[aria-current]')
+    if (el) row.current!.scrollLeft = el.offsetLeft - (row.current!.clientWidth - el.offsetWidth) / 2
+  }, [pz.ply])
   return (
-    <div className="mt-3 flex flex-wrap gap-1" data-testid="line">
+    <div ref={row} className="moves-row relative mt-3 flex flex-wrap gap-1 max-lg:mt-1.5 max-lg:flex-nowrap max-lg:overflow-x-auto" data-testid="line">
       {to.map(({ san }, i) => (
         <button key={i} className={`tabular rounded-md px-2 py-1 text-ui font-bold ${pz.ply === from + i ? 'bg-raise' : 'bg-panel-2 text-fg-2 hover:bg-raise'}`} onClick={() => pz.goto(from + i)} aria-current={pz.ply === from + i || undefined}>
           {san}
@@ -221,6 +229,34 @@ export function Explanation({ ex }: { ex: Explainer }) {
       ) : (
         <p className="animate-pulse text-ui text-fg-2 motion-reduce:animate-none">{t('puzzles.explaining')}</p>
       )}
+    </div>
+  )
+}
+
+/** Why the solver's move on the board is right: the last one at the end, any of them with the arrow keys. */
+export function Why({ pz }: { pz: PuzzleState }) {
+  const { t, i18n } = useTranslation()
+  const told = useTold(pz, true)
+  const whys = useWhys(useMemo(() => told.map(({ move, why }) => ({ fen: move.before, uci: uciOf(move), why })), [told]))
+  // on the opponent's reply the move before it is still the one being told
+  const at = told.findLastIndex((m) => m.ply <= pz.ply)
+  if (at < 0) return null
+  const why = whys[at]
+  return (
+    <>
+      {told[at].move.san}: {why ? reasonText(why, t, i18n.language) : t('puzzles.checking')}
+    </>
+  )
+}
+
+/** On a phone the board takes the room: the moves in one row, and the reason of the one on the board. */
+function Short({ pz }: { pz: PuzzleState }) {
+  return (
+    <div data-testid="solution">
+      <Line pz={pz} />
+      <p className="mt-1.5 text-ui text-fg-2">
+        <Why pz={pz} />
+      </p>
     </div>
   )
 }
@@ -295,7 +331,7 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
  */
 export function StatusBlock({ pz, ex }: { pz: PuzzleState; ex?: Explainer | null }) {
   return (
-    <div className="flex min-h-[80px] shrink-0 items-center gap-3 p-4 in-data-tight:py-2 lg:min-h-[132px]">
+    <div className="flex min-h-[80px] shrink-0 items-center gap-3 p-4 in-data-tight:py-2 max-lg:min-h-0 max-lg:py-2.5 max-lg:in-data-tight:py-1.5 lg:min-h-[132px]">
       <PuzzleCoach pz={pz} ex={ex} />
     </div>
   )
