@@ -352,6 +352,8 @@ export const LESSONS: Lesson[] = [
           en: 'As Black: catch the pawn with your king and take it.',
         },
         goal: 'draw',
+        // White may keep the pawn guarded for good: holding on is enough then
+        hold: 12,
       },
     ],
   },

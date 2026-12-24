@@ -277,7 +277,7 @@
       }
       engine.terminate()
       if (document.querySelector('[data-testid=slip]')) throw new Error('a best move is called wrong')
-      if (!/Goal achieved!\s+A draw: too few pieces/.test(text())) throw new Error('the goal is met without its reason')
+      if (!/Goal achieved!\s+(A draw: |The engine sees no win)/.test(text())) throw new Error('the goal is met without its reason')
       await send({ shot: 'practice-held' })
     })
     await check('Openings explorer', async () => {
