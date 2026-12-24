@@ -357,6 +357,14 @@
             await click('Next')
             await wait(500)
           }
+          await go('/lessons/forks')
+          await until('the lesson', () => button('Show solution'))
+          await fits('a lesson')
+          await send({ shot: `phone-${phone}-lesson` })
+          await click('Show solution')
+          await wait(1500)
+          await fits('a lesson, solved')
+          await send({ shot: `phone-${phone}-lesson-done` })
         }
       } finally {
         root.removeProperty('--safe-area-inset-top')

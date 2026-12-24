@@ -9,6 +9,8 @@ import { Panel, toast } from '../../ui/kit'
 import { NotFound } from '../../ui/NotFound'
 import { LESSONS, type LessonStep } from './lessonData'
 import { useSettings } from '../../settings'
+import { useRoom } from '../../ui/useRoom'
+import { useWide } from '../play/game/useWide'
 import { fenTurn, parseUci, playUci, uciOf } from '../../chess/util'
 import { play, playMoveSound } from '../../chess/sounds'
 import { sharedEngine, type Score } from '../../engine/engine'
@@ -62,6 +64,8 @@ export default function LessonPlayer() {
   const lesson = LESSONS[idx]
   // a lesson left halfway goes on where it was left
   const place = `oc-lesson:${id}`
+  const panel = useRoom<HTMLDivElement>()
+  const wide = useWide()
   const [stepIdx, setStepIdx] = useState(() => Math.min(Number(localStorage.getItem(place)) || 0, (lesson?.steps.length ?? 1) - 1))
   const [finished, setFinished] = useState(false)
   useEffect(() => {
@@ -303,8 +307,8 @@ export default function LessonPlayer() {
         />
       }
       side={
-        <Panel className="overflow-y-auto">
-          <div className="flex items-center gap-2 border-b border-line p-4">
+        <Panel ref={panel} className="fit-room overflow-y-auto">
+          <div className="flex items-center gap-2 border-b border-line p-4 max-lg:py-2">
             <GraduationCap size={22} weight="fill" className="text-fg-2" />
             <h1 className="min-w-0 flex-1 truncate text-lg font-extrabold">{localize(lesson.title, lang, `lessons.${lesson.id}.title`)}</h1>
             <span className="tabular text-sm text-fg-3">{t('lessons.step', { n: stepIdx + 1, total: lesson.steps.length })}</span>
@@ -314,7 +318,7 @@ export default function LessonPlayer() {
               <span key={i} className={`h-1.5 flex-1 rounded-full ${i < stepIdx || (i === stepIdx && (state === 'stepDone' || finished)) ? 'bg-accent' : 'bg-raise'}`} />
             ))}
           </div>
-          <div className="p-4">
+          <div className="p-4 max-lg:py-2.5">
             {finished ? (
               <div className="pop text-center">
                 <CheckCircle size={44} weight="fill" className="mx-auto text-accent-mark" />
@@ -339,7 +343,7 @@ export default function LessonPlayer() {
               </div>
             ) : (
               <>
-                {stepIdx === 0 && <p className="mb-3 max-w-[60ch] text-ui text-fg-2">{localize(lesson.intro, lang, `lessons.${lesson.id}.intro`)}</p>}
+                {stepIdx === 0 && <p className="mb-3 max-w-[60ch] text-ui text-fg-2 max-lg:mb-1.5" data-drop={wide ? undefined : 0}>{localize(lesson.intro, lang, `lessons.${lesson.id}.intro`)}</p>}
                 <p className="text-lg font-bold">{localize(step.text, lang, `lessons.${lesson.id}.steps.${stepIdx}`)}</p>
                 {step.kind === 'practice' && (
                   <p className="mt-1 text-sm text-fg-3">
@@ -347,11 +351,11 @@ export default function LessonPlayer() {
                   </p>
                 )}
                 {line ? (
-                  <div className="mt-4 min-h-10">
+                  <div className="mt-4 min-h-10 max-lg:mt-2 max-lg:min-h-0">
                     <PuzzleCoach pz={pz} idle={null} doneTitle={t('lessons.wellDone')} />
                   </div>
                 ) : (
-                  <div className="mt-4 min-h-10" role="status">
+                  <div className="mt-4 min-h-10 max-lg:mt-2 max-lg:min-h-0" role="status">
                     {state === 'stepDone' && <TrainerStatus size="md" tone="right" title={t('lessons.success')} sub={ending} />}
                     {state === 'failed' && <TrainerStatus size="md" tone="wrong" title={t('lessons.failure')} sub={ending} />}
                     {slip && state !== 'stepDone' && (
@@ -366,7 +370,9 @@ export default function LessonPlayer() {
               </>
             )}
           </div>
-          <TrainerNav at={board} />
+          <div data-drop={wide ? undefined : 0.5}>
+            <TrainerNav at={board} />
+          </div>
           {!finished && (
             <ActionGrid>
               {state === 'stepDone' ? (
