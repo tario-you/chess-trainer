@@ -139,7 +139,7 @@ export function TryAgain({ pz }: { pz: PuzzleState }) {
   const { t } = useTranslation()
   if (pz.status !== 'refuted') return null
   return (
-    <button className="btn btn-primary col-span-2 btn-lg" onClick={pz.tryAgain}>
+    <button className="btn btn-danger col-span-2 btn-lg" onClick={pz.tryAgain}>
       <ArrowCounterClockwise size={20} weight="bold" /> {t('puzzles.tryAgain')}
     </button>
   )

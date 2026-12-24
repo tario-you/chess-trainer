@@ -24,6 +24,7 @@ export function VariantPositionBoard({
   shapes,
   highlights,
   badge,
+  mark,
   outcome,
   onMove,
 }: {
@@ -40,6 +41,7 @@ export function VariantPositionBoard({
   /** squares tinted by name, as on the standard board: 'right', 'wrong' */
   highlights?: Map<string, string>
   badge?: { square: string; quality: Quality } | null
+  mark?: { square: string; ok: boolean } | null
   outcome?: GameEnd<string> | null
   onMove?: (from: string, to: string, promotion?: string) => void
 }) {
@@ -69,6 +71,7 @@ export function VariantPositionBoard({
       shapes={shapes}
       highlights={highlights}
       badge={badge}
+      mark={mark}
     />
   )
 }

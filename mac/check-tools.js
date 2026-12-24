@@ -123,6 +123,8 @@ window.checkTools = (() => {
     if (reply && said.trim() === reply[0]) throw new Error('an answer without a reason: ' + said)
     if (!/ is wrong/.test(coach().innerText)) throw new Error('the panel does not say the move is wrong')
     if (!marked('wrong').length) throw new Error('the wrong move is not marked')
+    const at = marked('wrong')[0]?.cgKey
+    if (reply && pieces()[at] && !reply[2].includes('x') && !document.querySelector('main [data-verdict=wrong]')) throw new Error('no cross on the wrong move')
     if (reply && !arrows().includes('#f85544')) throw new Error('no red arrow for the answer: ' + arrows())
     if (reply && Object.keys(pieces()).length && key(pieces(), black()) === from) throw new Error('the answer is not on the board')
     return said

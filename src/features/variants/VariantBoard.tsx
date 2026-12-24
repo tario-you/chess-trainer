@@ -5,7 +5,7 @@ import { PieceSprite } from '../../board/PieceIcon'
 import { PromotionPicker } from '../../board/PromotionPicker'
 import { OutcomeMarks } from '../../board/OutcomeMarks'
 import { FILES, cornerPercent, squareCell, squareCoords, squareName } from '../../board/geometry'
-import { QualityBadge } from '../../board/QualityIcon'
+import { QualityBadge, VerdictBadge } from '../../board/QualityIcon'
 import { reach } from '../../board/reach'
 import { useBoardPrefs } from '../../board/useBoardPrefs'
 import { LETTER_BY_ROLE, type Role } from '../../chess/pieces'
@@ -100,6 +100,8 @@ export interface VariantBoardProps {
   shapes?: BoardShape[]
   /** the quality of the move shown, on its destination square */
   badge?: { square: string; quality: Quality } | null
+  /** a move judged right or wrong, on its square */
+  mark?: { square: string; ok: boolean } | null
   /** a small picture of a position: no coordinates */
   preview?: boolean
   className?: string
@@ -164,6 +166,7 @@ export const VariantBoard = memo(function VariantBoard({
   premoves,
   shapes: given = NO_SHAPES,
   badge,
+  mark,
   preview = false,
   className = '',
 }: VariantBoardProps) {
@@ -480,6 +483,7 @@ export const VariantBoard = memo(function VariantBoard({
         <Drawings shapes={drawn} drawing={drawing} orientation={orientation} width={width} height={height} />
         {outcome && kings && <OutcomeMarks kings={kings} outcome={outcome} orientation={orientation} width={width} height={height} />}
         {badge && <QualityBadge key={`${badge.square}${badge.quality}`} quality={badge.quality} style={cornerPercent(badge.square, orientation, 1.5, width, height)} />}
+        {mark && <VerdictBadge key={`${mark.square}${mark.ok}`} ok={mark.ok} style={cornerPercent(mark.square, orientation, 1.5, width, height)} />}
         {asking && promoTo && (
           <PromotionPicker
             columns={width}

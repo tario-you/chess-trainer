@@ -196,6 +196,8 @@ export interface Refutation {
   reason: Explanation | null
   /** what the reply takes, when nothing better names the trouble */
   takes: Target | null
+  /** what the reply is up to when it takes nothing: an attack, a fork, a threat of mate; null when the board does not tell */
+  idea: Reason | null
   mates: boolean
   standing: Standing | null
   score: Score | null
@@ -217,7 +219,7 @@ export function readRefutation(fen: string, uci: string, pv: string[], score: Sc
   const c = new Chess(fen)
   const solver = c.turn()
   const m = playUci(c, uci)
-  const none: Refutation = { reply: null, reason: null, takes: null, mates: false, standing: null, score }
+  const none: Refutation = { reply: null, reason: null, takes: null, idea: null, mates: false, standing: null, score }
   if (!m) return none
   if (c.isStalemate() || c.isInsufficientMaterial()) return { ...none, standing: 'stalemate' }
   const reply = pv[0] ? playUci(c, pv[0]) : null
@@ -229,7 +231,8 @@ export function readRefutation(fen: string, uci: string, pv: string[], score: Sc
   const takes: Target | null = reply.captured ? { piece: reply.captured, square: reply.to } : null
   // the hanging piece is the one just taken: the capture says it
   const taken = reason?.key === 'hangs' && takes?.square === reason.square
-  return { reply, reason: taken ? null : reason, takes: mates || (reason && !taken) ? null : takes, mates, standing: mates ? null : standingOf(score, solver), score }
+  const idea = mates || reason || takes ? null : whyRight(reply.before, uciOf(reply), pv[1], pv[2])
+  return { reply, idea: idea?.key === 'strongest' ? null : idea, reason: taken ? null : reason, takes: mates || (reason && !taken) ? null : takes, mates, standing: mates ? null : standingOf(score, solver), score }
 }
 
 /** Asks Stockfish what the opponent does about a wrong move; quick, since a player is waiting for it. */

@@ -391,7 +391,9 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   const tried = trial?.steps[0] ?? null
   const wrong = !!tried && status !== 'checking' && shown === tried
   const mine = !!shown.move && shown.move.color === solverColor && ply > base.current
-  const mark = wrong ? { square: tried.last![1], ok: false } : !tried && mine ? { square: shown.last![1], ok: true } : null
+  // the cross stays on the wrong piece under the answer, unless the answer took it
+  const stands = !!tried && onTrial && status === 'refuted' && shown.last?.[1] !== tried.last?.[1] && !shown.move?.isEnPassant()
+  const mark = wrong || stands ? { square: tried.last![1], ok: false } : !tried && mine ? { square: shown.last![1], ok: true } : null
   return {
     fen: shown.fen,
     lastMove: shown.last,

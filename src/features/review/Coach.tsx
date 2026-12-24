@@ -84,7 +84,7 @@ export function Coach({
             <Crown size={18} weight="fill" style={{ color: 'var(--q-best)' }} /> {t('review.showBest')}
           </button>
           {onRetry && (
-            <button className={`btn ${retry ? 'ring-2 ring-accent' : ''}`} onClick={onRetry} aria-pressed={!!retry}>
+            <button className={`btn ${retry === 'wrong' && told ? 'btn-danger' : retry ? 'ring-2 ring-accent' : ''}`} onClick={onRetry} aria-pressed={!!retry}>
               <ArrowCounterClockwise size={18} weight="bold" /> {t(retry === 'wrong' && told ? 'puzzles.tryAgain' : 'review.retry')}
             </button>
           )}

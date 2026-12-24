@@ -26,9 +26,9 @@ export function reasonText(r: Reason, t: TFunction, lang: string): string {
 /** What the opponent's answer does to a wrong move. */
 export function refutationText(a: Refutation, t: TFunction, lang: string): string | null {
   if (a.mates) return t('puzzles.after.mate')
-  const what = a.reason ? describeWhy(a.reason, t, lang) : a.takes ? t('puzzles.after.takes', { piece: on(a.takes, t) }) : null
+  const what = a.reason ? describeWhy(a.reason, t, lang) : a.takes ? t('puzzles.after.takes', { piece: on(a.takes, t) }) : a.idea ? reasonText(a.idea, t, lang) : null
   // a wrong move that still wins, or only draws, is told as that: the loss of a piece alone would not explain it
-  const standing = a.standing && (!what || a.standing !== 'worse') ? t(`puzzles.after.${a.standing}`) : null
+  const standing = a.standing && (!what || a.idea || a.standing !== 'worse') ? t(`puzzles.after.${a.standing}`) : null
   return [what, standing].filter(Boolean).join(' ') || null
 }
 

@@ -362,6 +362,9 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   const verdict = retry === 'right' || retry === 'wrong' ? retry : null
   const verdictSquare = verdict && variation ? (tellsWrong ? told.square : variation.lastMove[1]) : null
   const highlights = useMemo(() => (verdict && verdictSquare ? new Map([[verdictSquare, verdict]]) : undefined), [verdict, verdictSquare])
+  // its tick or cross goes with the piece: none once the answer has taken it
+  const taken = tellsWrong && !!told.answer && variation?.lastMove[1] === told.square
+  const mark = useMemo(() => (verdict && verdictSquare && !taken ? { square: verdictSquare, ok: verdict === 'right' } : null), [verdict, verdictSquare, taken])
 
   const h = parsed.headers
   const result = (h.Result ?? game.result) as '1-0' | '0-1' | '1/2-1/2' | '*'
@@ -544,6 +547,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
             shapes={shapes}
             highlights={highlights}
             badge={badge}
+            mark={mark}
             outcome={outcome}
             movable={movable}
             onMove={onRetryMove}
@@ -558,6 +562,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
               shapes={shapes}
               highlights={highlights}
               badge={badge}
+              mark={mark}
               outcome={outcome}
               movable={movable ? (current.color === 'w' ? 'white' : 'black') : 'none'}
               onMove={onRetryMove}

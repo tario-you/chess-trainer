@@ -103,6 +103,12 @@ describe('the answer to a wrong move', () => {
     expect(lost.standing).toBe('worse')
     expect(lost.reason ?? lost.takes).not.toBeNull()
   })
+
+  it('says what a quiet answer is up to', () => {
+    // the knight goes to g4 and looks at the queen on e3
+    const quiet = readRefutation('3qkb1r/1b1pppp1/pp3n2/nN4B1/2r5/P3QNP1/1P2PPB1/R4RK1 w k - 0 1', 'b5a7', ['f6g4', 'e3d2', 'g4f2'], { cp: -200 })
+    expect(quiet).toMatchObject({ takes: null, idea: { key: 'attacks', piece: { piece: 'q', square: 'e3' } }, standing: 'worse' })
+  })
 })
 
 describe('the puzzles in the app', () => {
