@@ -365,6 +365,13 @@
           await wait(1500)
           await fits('a lesson, solved')
           await send({ shot: `phone-${phone}-lesson-done` })
+          if (phone === 'small') continue
+          await go('/play/bot/pip?color=w')
+          await until('the game', () => pieces().e2)
+          await fits('a game')
+          const side = document.querySelector('.bl-side')
+          if (side.scrollHeight - side.clientHeight > 1) throw new Error(`a game: what is under the board scrolls by ${side.scrollHeight - side.clientHeight}`)
+          await send({ shot: `phone-${phone}-game` })
         }
       } finally {
         root.removeProperty('--safe-area-inset-top')

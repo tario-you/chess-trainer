@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
  * Keeps a side panel on the page: when its content is taller than the panel, the parts marked `data-drop` go,
  * highest number first, until the rest fits; if it still doesn't, the panel is marked `data-tight` and its parts sit
  * closer. Measured after every change, the content's own included (a reason
- * that arrives late can take another line). On a phone the panel grows with its content and nothing goes.
+ * that arrives late can take another line). On a phone the panel is what is left under the board.
  */
 export function useRoom<T extends HTMLElement>() {
   const panel = useRef<T>(null)
@@ -22,7 +22,16 @@ export function useRoom<T extends HTMLElement>() {
       if (!over()) break
       p.hidden = true
     }
-    if (over()) el.dataset.tight = ''
+    if (over()) {
+      el.dataset.tight = ''
+      // sitting closer can make room for what went, the last to go first
+      for (const p of parts.reverse()) {
+        p.hidden = false
+        if (!over()) continue
+        p.hidden = true
+        break
+      }
+    }
     el.style.overflowY = ''
   }, [])
   useLayoutEffect(fit)

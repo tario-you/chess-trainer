@@ -146,7 +146,7 @@ export function GameSidePanel({
 /** The bot (or the game) at the top of the panel; its text goes in `children`. */
 export function BotCard({ bot, mood, children, aside }: { bot?: Bot; mood: Mood; children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b border-line p-3 max-lg:order-4 max-lg:border-b-0 max-lg:border-t">
+    <div className="flex items-center gap-3 border-b border-line p-3 max-lg:order-4 max-lg:border-b-0 max-lg:py-1 max-lg:border-t">
       {bot && <BotAvatar bot={bot} mood={mood} size={44} />}
       <div className="min-w-0 flex-1">{children}</div>
       {aside}
