@@ -34,7 +34,11 @@ window.checkTools = (() => {
   const bank = new Map()
   const load = async () => {
     const idx = await (await fetch('data/puzzles/index.json')).json()
-    await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => bank.set(key(afterSetup(p), p[1].includes(' w ')), p))))
+    await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => {
+      const k = key(afterSetup(p), p[1].includes(' w '))
+      // a few positions are in two puzzles: the longer line covers both
+      if ((bank.get(k)?.[2].length ?? 0) < p[2].length) bank.set(k, p)
+    })))
   }
   const board = () => document.querySelector('cg-board')
   const black = () => board().closest('.cg-wrap').classList.contains('orientation-black')

@@ -41,8 +41,13 @@
       misses++
       await until('the board back', () => status() === 'playing' && key(pieces(), black()) === start, 4000)
     }
+    let played = 0
     for (let i = 1; i < moves.length; i += 2) {
-      if (i > 1) await until('the move to be taken', () => / is correct/.test(coach().innerText), 4000)
+      const over = () => ['solved', 'failed'].includes(status())
+      if (i > 1) await until('the move to be taken', () => / is correct/.test(coach().innerText) || over(), 4000)
+      // the shorter of two puzzles with this position ends here
+      if (i > 1 && over()) break
+      played++
       await until('my turn', () => status() === 'playing', 6000)
       await wait(120)
       // the piece reached for to take the wrong move back is in hand already
@@ -60,7 +65,7 @@
     const why = await until('every reason', () => (reasons().length && !reasons().some((w) => /Checking/.test(w)) ? reasons() : null), 8000)
     const vague = why.find((w) => /The strongest move here/.test(w))
     if (vague) throw new Error(`puzzle ${p[0]}: a move with no real reason: ${vague}`)
-    if (why.length !== moves.length >> 1) throw new Error(`puzzle ${p[0]}: ${why.length} reasons for ${moves.length >> 1} moves`)
+    if (why.length !== played) throw new Error(`puzzle ${p[0]}: ${why.length} reasons for ${played} moves`)
     if (why.some((w) => !/ .+\.$/.test(w))) throw new Error(`puzzle ${p[0]}: a move without its reason: ${why}`)
     await log('   ' + why.join(' / '))
     const box = (sel) => document.querySelector(sel).getBoundingClientRect()
