@@ -14,7 +14,7 @@ import { uciArrow } from '../../board/shapes'
 import { EvalGraph } from './EvalGraph'
 import { analyzeGame, getGame } from './analyze'
 import { BAD_QUALITIES, KEY_QUALITIES, isBestLike, retryAccepted, type MoveReview } from './classify'
-import { START_FEN, capturedPieces, moveNumbering } from '../../chess/util'
+import { START_FEN, capturedPieces, fenTurn, moveNumbering } from '../../chess/util'
 import { playMoveSound, play } from '../../chess/sounds'
 import type { Score } from '../../engine/engine'
 import type { GameRow } from '../../db/db'
@@ -30,11 +30,10 @@ import { put } from '../../db/db'
 import { saveTextFile } from '../../ui/files'
 import { annotatedPgn } from './pgnExport'
 import { aboutReply, bestLineAt, explainPly, positionScore } from './explain'
-import { playLine } from './rules'
+import { playLine, type PlayedMove } from './rules'
 import { evalBefore } from './retry'
-import { SNAP_BACK_DELAY } from '../puzzles/usePuzzle'
 import { reasonText, refutationText } from '../puzzles/PuzzleCoach'
-import { refute, whyRight } from '../puzzles/why'
+import { refute, standingOf, whyBest, whyRight, type Reason } from '../puzzles/why'
 import { chessSource, type ReviewSource } from './source'
 import { NO_OVERLAY, overlayReducer, overlayView, type OverlayAction } from './overlay'
 import { ReviewActions, Summary } from './Summary'
@@ -175,12 +174,10 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
   // the position a move has just been played into: its piece slides there (the variant board is told; the standard one sees it)
   const [played, setPlayed] = useState<string | null>(null)
 
-  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // bumped whenever the retry is abandoned, so a pending engine check or reset timer is dropped
   const retryGen = useRef(0)
   const cancelRetry = useCallback(() => {
     retryGen.current++
-    clearTimeout(retryTimer.current)
   }, [])
   useEffect(() => cancelRetry, [cancelRetry])
   // leaving a mode drops whatever the retry still had pending
@@ -427,10 +424,18 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
     // the move stays on the board, locked, while the engine looks at it
     dispatch({ type: 'retry', phase: 'checking', variation: { fen: m.fen, lastMove } })
     let good = uci === current.bestUci && uci !== current.uci
-    if (!good && uci !== current.uci) {
-      let after: Score
+    // the engine's line after the move: what is played against it, and what comes then
+    let line = good ? (review.lines?.[at - 1]?.[0]?.pv.slice(1) ?? []) : []
+    let after: Score | null = null
+    if (uci === current.uci) {
+      // the game's own mistake again: the review already looked at what follows it
+      after = current.scoreAfter
+      line = review.lines?.[at]?.[0]?.pv ?? []
+    } else if (!good) {
       try {
-        after = await source.retryScore(at, uci, m.fen)
+        const tried = await source.retryScore(at, uci, m.fen)
+        after = tried.score
+        line = tried.pv
       } catch {
         if (gen !== retryGen.current) return
         toast(t('review.retryFailed'), 'error')
@@ -441,33 +446,48 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
       if (gen !== retryGen.current) return
       good = retryAccepted(evalBefore(review, parsed.fens, at), { fen: m.fen, lines: [], score: after }, uci, current.uci, rules.grade)
     }
+    if (variant && !line.length) {
+      // a review saved without its engine lines: the answer has to be asked for
+      const tried = await source.retryScore(at, uci, m.fen).catch(() => null)
+      if (gen !== retryGen.current) return
+      after ??= tried?.score ?? null
+      line = tried?.pv ?? []
+    }
     if (good) {
       play('correct')
-      if (!variant) {
-        // the engine's line after its own best move says what the move leads to
-        const line = uci === current.bestUci ? (review.lines?.[at - 1]?.[0]?.pv ?? []) : []
-        setTold({ title: t('puzzles.moveRight', { san: m.san }), lines: [reasonText(whyRight(before, uci, line[1], line[2]), t, i18n.language)], answer: null, square: m.to })
-      }
+      const tell = (why: Reason | null) =>
+        setTold({ title: t('puzzles.moveRight', { san: m.san }), lines: why ? [reasonText(why, t, i18n.language)] : [], answer: null, square: m.to })
+      // a variant has rules of its own: there the engine's line speaks, not the chess board
+      const next = variant ? playLine(rules, m.fen, line, 2) : null
+      const why: Reason = !next ? whyRight(before, uci, line[0], line[1]) : m.san.endsWith('#') ? { key: 'mate' } : next.last && next.played === 2 ? { key: 'setsUp', next: next.last.san } : { key: 'strongest' }
+      const ask = !variant && why.key === 'strongest'
+      tell(ask ? null : why)
       dispatch({ type: 'retry', phase: 'right', variation: { fen: m.fen, lastMove } })
+      if (!ask) return
+      const asked = await whyBest(before, uci).catch(() => null)
+      if (gen === retryGen.current) tell(asked ?? why)
     } else {
       play('wrong')
       dispatch({ type: 'retry', phase: 'wrong', variation: { fen: m.fen, lastMove } })
       const again = () => dispatch({ type: 'retry', phase: 'waiting' })
-      // back to the position to try again, at the pace of the other trainers: the answer below is standard chess
+      let reply: PlayedMove | null
+      let does: string | null
       if (variant) {
-        retryTimer.current = setTimeout(again, SNAP_BACK_DELAY)
-        return
+        // the search that found the move wrong already has the answer to it
+        reply = line[0] ? rules.play(m.fen, line[0]) : null
+        does = after && t(`puzzles.after.${standingOf(after, fenTurn(before))}`)
+      } else {
+        const found = await refute(before, uci).catch(() => null)
+        if (gen !== retryGen.current) return
+        if (!found) return again()
+        reply = found.reply && { ...found.reply, fen: found.reply.after }
+        does = refutationText(found, t, i18n.language)
       }
-      const found = await refute(before, uci).catch(() => null)
-      if (gen !== retryGen.current) return
-      if (!found) return again()
-      const { reply } = found
-      const does = refutationText(found, t, i18n.language)
-      const lines = [reply && t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), does].filter((x) => x !== null)
+      const lines = [reply && t(fenTurn(m.fen) === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), does].filter((x) => x !== null)
       setTold({ title: t('puzzles.moveWrong', { san: m.san }), lines, answer: reply && reply.from + reply.to, square: m.to })
       if (!reply) return
       playMoveSound(reply)
-      dispatch({ type: 'retry', phase: 'wrong', variation: { fen: reply.after, lastMove: [reply.from, reply.to] } })
+      dispatch({ type: 'retry', phase: 'wrong', variation: { fen: reply.fen, lastMove: [reply.from, reply.to] } })
     }
   }
 

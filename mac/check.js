@@ -57,7 +57,9 @@
       await wait(60)
     }
     await until('the verdict', () => ['solved', 'failed'].includes(status()), 6000)
-    const why = reasons()
+    const why = await until('every reason', () => (reasons().length && !reasons().some((w) => /Checking/.test(w)) ? reasons() : null), 8000)
+    const vague = why.find((w) => /The strongest move here/.test(w))
+    if (vague) throw new Error(`puzzle ${p[0]}: a move with no real reason: ${vague}`)
     if (why.length !== moves.length >> 1) throw new Error(`puzzle ${p[0]}: ${why.length} reasons for ${moves.length >> 1} moves`)
     if (why.some((w) => !/ .+\.$/.test(w))) throw new Error(`puzzle ${p[0]}: a move without its reason: ${why}`)
     await log('   ' + why.join(' / '))

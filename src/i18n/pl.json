@@ -448,6 +448,13 @@
       "check": "Szach, który przygotowuje {{next}}.",
       "setsUp": "Przygotowuje {{next}}.",
       "promotes": "Pion staje się hetmanem.",
+      "onlyWinsEven": "Tylko to wygrywa: po {{other}}, drugim najlepszym ruchu, gra jest mniej więcej równa.",
+      "onlyWinsWorse": "Tylko to wygrywa: po {{other}}, drugim najlepszym ruchu, stoisz gorzej.",
+      "onlyHolds": "Tylko to broni: po {{other}}, drugim najlepszym ruchu, stoisz gorzej.",
+      "onlyLegal": "Jedyny legalny ruch.",
+      "castles": "Zabezpiecza króla i uruchamia wieżę.",
+      "develops": "Wchodzi do gry: {{piece}}.",
+      "centre": "Zdobywa przestrzeń w centrum.",
       "strongest": "Najsilniejszy ruch w tej pozycji."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Taktyka",
       "endgames": "Końcówki",
       "strategy": "Strategia"
+    },
+    "end": {
+      "stalemate": "{{san}} nie zostawia legalnego ruchu: pat, remis.",
+      "material": "Remis: zostało za mało figur, żeby dać mata.",
+      "repetition": "Remis: ta sama pozycja wystąpiła trzy razy.",
+      "fifty": "Remis: pięćdziesiąt ruchów bez bicia i bez ruchu pionem.",
+      "mated": "{{san}} to mat.",
+      "pawnLost": "Po {{san}} nie ma już pionka do promocji.",
+      "promoted": "Nowego hetmana nie można zbić.",
+      "held": "Silnik nie widzi już wygranej przeciwko tobie."
     }
   },
   "analysis": {

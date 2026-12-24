@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Chess } from 'chess.js'
+import { Chess, type Color, type Move } from 'chess.js'
 import { ArrowRight, CheckCircle, GraduationCap } from '@phosphor-icons/react'
 import { BoardLayout } from '../../board/BoardLayout'
 import { useBoardKeys } from '../../board/useBoardKeys'
@@ -9,19 +9,41 @@ import { Panel, toast } from '../../ui/kit'
 import { NotFound } from '../../ui/NotFound'
 import { LESSONS, type LessonStep } from './lessonData'
 import { useSettings } from '../../settings'
-import { fenTurn, parseUci, playUci } from '../../chess/util'
+import { fenTurn, parseUci, playUci, uciOf } from '../../chess/util'
 import { play, playMoveSound } from '../../chess/sounds'
-import { sharedEngine } from '../../engine/engine'
+import { sharedEngine, type Score } from '../../engine/engine'
 import { db, put, type LessonProgressRow } from '../../db/db'
 import { localize } from '../../i18n/content'
 import { usePuzzle, type PuzzleStatus } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
 import { ActionGrid, HintButton, NextButton, RetryButton, SolutionButton, TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
-import { PuzzleCoach } from '../puzzles/PuzzleCoach'
+import { PuzzleCoach, reasonText } from '../puzzles/PuzzleCoach'
+import { standingOf, whyRight, type Standing } from '../puzzles/why'
 
 type State = 'playing' | 'wrong' | 'stepDone' | 'failed' | 'thinking'
 /** An engine score below this (centipawns, for the attacker) means a held draw is really held. */
 const HOLD_MARGIN = 150
+
+/** True while the defender is lost by the engine's score. */
+function attackerWins(score: Score, defender: Color): boolean {
+  const sign = defender === 'w' ? -1 : 1
+  return score.mate !== undefined ? score.mate * sign > 0 : (score.cp ?? 0) * sign > HOLD_MARGIN
+}
+
+/** How a finished practice game ended. */
+function endOf(c: Chess): 'mated' | 'stalemate' | 'material' | 'repetition' | 'fifty' {
+  if (c.isCheckmate()) return 'mated'
+  if (c.isStalemate()) return 'stalemate'
+  if (c.isInsufficientMaterial()) return 'material'
+  return c.isThreefoldRepetition() ? 'repetition' : 'fifty'
+}
+
+/** The move that let a practice goal slip, with what the engine did about it. */
+interface Slip {
+  san: string
+  reply: Move
+  standing: Standing
+}
 
 /** A puzzle step's progress in the lesson's terms: the reply on its way still counts as playing. */
 function puzzleState(status: PuzzleStatus): State {
@@ -53,6 +75,9 @@ export default function LessonPlayer() {
   const [view, setView] = useState<number | null>(null)
   const [practiceState, setState] = useState<State>('playing')
   const [highlights, setHighlights] = useState<Map<string, string> | undefined>()
+  /** why a practice game ended as it did */
+  const [ending, setEnding] = useState('')
+  const [slip, setSlip] = useState<Slip | null>(null)
 
   const solver = step ? fenTurn(step.fen) : 'w'
 
@@ -62,6 +87,8 @@ export default function LessonPlayer() {
     setFen(step.fen)
     setView(null)
     setHighlights(undefined)
+    setEnding('')
+    setSlip(null)
     setState('playing')
     if (step.kind === 'practice') void sharedEngine().newGame()
   }, [step, attempt])
@@ -82,11 +109,19 @@ export default function LessonPlayer() {
 
   const saveStep = () => void saveProgress(stepIdx + 1, stepIdx === lesson!.steps.length - 1)
 
-  const stepComplete = () => {
+  const stepComplete = (why: string) => {
     play('correct')
+    setEnding(why)
     setState('stepDone')
     saveStep()
   }
+
+  const stepFailed = (why: string) => {
+    play('wrong')
+    setEnding(why)
+    setState('failed')
+  }
+  const gameEnd = () => t(`lessons.end.${endOf(chess.current)}`, { san: chess.current.history().at(-1) })
 
   // a fresh line per try: Retry restarts it
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `attempt` is the retry counter
@@ -135,32 +170,34 @@ export default function LessonPlayer() {
   const engineMove = async (step: Extract<LessonStep, { kind: 'practice' }>, mine: number) => {
     const r = await sharedEngine().search(chess.current.fen(), { movetime: 350, elo: step.elo })
     if (!r.bestmove || mine !== round.current) return
+    const mover = chess.current.history().at(-1)
     const m = playUci(chess.current, r.bestmove)
     if (m) {
       playMoveSound(m)
       setFen(chess.current.fen())
     }
+    // the engine's own score tells whether the move it answers still served the goal
+    const seen = r.lines[0]?.score
+    if (m && seen && mover) {
+      const standing = step.goal === 'draw' ? (attackerWins(seen, solver) ? 'worse' : 'even') : standingOf(seen, solver)
+      const held = step.goal === 'draw' ? standing === 'even' : standing === 'winning' || standing === 'slowMate'
+      setSlip((was) => (held ? null : (was ?? { san: mover, reply: m, standing })))
+    }
     if (chess.current.isGameOver()) {
       // a draw the engine's move forces still meets a draw goal; being mated never does
-      if (step.goal === 'draw' && !chess.current.isCheckmate()) return stepComplete()
-      play('wrong')
-      setState('failed')
-      return
+      if (step.goal === 'draw' && !chess.current.isCheckmate()) return stepComplete(gameEnd())
+      return stepFailed(gameEnd())
     }
     // a promote goal with no pawn left (captured, or promoted somewhere it does not count) cannot be met
     if (step.goal === 'promote' && !chess.current.board().some((row) => row.some((sq) => sq?.type === 'p' && sq.color === solver))) {
-      play('wrong')
-      setState('failed')
-      return
+      return stepFailed(t('lessons.end.pawnLost', { san: m?.san }))
     }
     // a drawn ending rarely ends by itself: after holding long enough, ask the engine whether it still sees a win
     if (step.goal === 'draw' && step.hold && Math.ceil(chess.current.history().length / 2) >= step.hold) {
       const check = await sharedEngine().search(chess.current.fen(), { depth: 16 })
       if (mine !== round.current) return
       const score = check.lines[0]?.score
-      const sign = solver === 'w' ? -1 : 1
-      const attackerWins = score && (score.mate !== undefined ? score.mate * sign > 0 : (score.cp ?? 0) * sign > HOLD_MARGIN)
-      if (score && !attackerWins) return stepComplete()
+      if (score && !attackerWins(score, solver)) return stepComplete(t('lessons.end.held'))
     }
     setState('playing')
   }
@@ -176,14 +213,13 @@ export default function LessonPlayer() {
     playMoveSound(m)
     setView(null)
     setFen(chess.current.fen())
-    if (chess.current.isCheckmate()) return stepComplete()
+    if (chess.current.isCheckmate()) return stepComplete(reasonText(whyRight(m.before, uciOf(m)), t, lang))
     if (chess.current.isGameOver()) {
-      if (step.goal === 'draw') return stepComplete()
-      play('wrong')
-      return setState('failed')
+      if (step.goal === 'draw') return stepComplete(gameEnd())
+      return stepFailed(gameEnd())
     }
     // a promotion the defender cannot capture at once is the point of a promote goal
-    if (step.goal === 'promote' && m.promotion === 'q' && !chess.current.moves({ verbose: true }).some((x) => x.to === m.to)) return stepComplete()
+    if (step.goal === 'promote' && m.promotion === 'q' && !chess.current.moves({ verbose: true }).some((x) => x.to === m.to)) return stepComplete(t('lessons.end.promoted'))
     void engineReply()
   }
   // Board keeps the handler from its last render; a puzzle step starts with identical board props
@@ -297,8 +333,15 @@ export default function LessonPlayer() {
                   </div>
                 ) : (
                   <div className="mt-4 min-h-10" role="status">
-                    {state === 'stepDone' && <TrainerStatus size="sm" tone="right" title={t('lessons.success')} />}
-                    {state === 'failed' && <TrainerStatus size="sm" tone="wrong" title={t('lessons.failure')} />}
+                    {state === 'stepDone' && <TrainerStatus size="md" tone="right" title={t('lessons.success')} sub={ending} />}
+                    {state === 'failed' && <TrainerStatus size="md" tone="wrong" title={t('lessons.failure')} sub={ending} />}
+                    {slip && state !== 'stepDone' && (
+                      <div className={`rounded-lg bg-panel-2 p-3 ${state === 'failed' ? 'mt-3' : ''}`} data-testid="slip">
+                        <TrainerStatus key={slip.reply.before} size="sm" tone="wrong" title={t('puzzles.moveWrong', { san: slip.san })} />
+                        <p className="mt-1 font-bold">{t(slip.reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: slip.reply.san })}</p>
+                        <p className="mt-0.5 text-ui text-fg-2">{t(`puzzles.after.${slip.standing}`)}</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </>

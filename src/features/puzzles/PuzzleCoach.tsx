@@ -8,6 +8,7 @@ import { uciOf } from '../../chess/util'
 import { describeWhy } from '../review/Coach'
 import { TrainerStatus, useLingering } from './TrainerStatus'
 import type { PuzzleState } from './usePuzzle'
+import { useWhys } from './useWhys'
 import { spoils, whyRight, type Reason, type Refutation } from './why'
 
 const on = (x: Target, t: TFunction) => t(`review.pieceOn.${x.piece}`, { square: x.square })
@@ -147,17 +148,19 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
     return moves.at(-1)?.san.endsWith('#') ? null : spoils(moves, solverColor)
   }, [steps, first, solverColor])
   const other = solverColor === 'w' ? 'b' : 'w'
+  const whys = useWhys(useMemo(() => told.map(({ move, why }) => ({ fen: move.before, uci: uciOf(move), why })), [told]))
   return (
     <div className="mt-3" data-testid="solution">
       <ol className="space-y-1">
-        {told.map(({ move, ply, why }) => {
+        {told.map(({ move, ply }, i) => {
+          const why = whys[i]
           const reply = steps[ply + 1]?.move
           const here = pz.ply === ply
           return (
             <li key={ply}>
               <button className={`flex w-full items-baseline gap-3 rounded-lg px-3 py-2 text-left ${here ? 'bg-raise' : 'bg-panel-2 hover:bg-raise'}`} onClick={() => pz.goto(ply)} aria-current={here || undefined}>
                 <b className="tabular min-w-12 shrink-0">{move.san}</b>
-                <span className="min-w-0 text-ui text-fg-2">{reasonText(why, t, i18n.language)}</span>
+                <span className="min-w-0 text-ui text-fg-2">{why ? reasonText(why, t, i18n.language) : t('puzzles.checking')}</span>
               </button>
               {reply && (
                 <button className={`flex rounded-lg px-3 py-1 text-left text-sm ${pz.ply === ply + 1 ? 'bg-raise text-fg' : 'text-fg-3 hover:text-fg'}`} onClick={() => pz.goto(ply + 1)}>

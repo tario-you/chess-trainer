@@ -448,6 +448,13 @@
       "check": "{{next}} hamlesini hazırlayan bir şah.",
       "setsUp": "{{next}} hamlesini hazırlıyor.",
       "promotes": "Piyon vezir oluyor.",
+      "onlyWinsEven": "Yalnızca bu kazandırır: sıradaki en iyi hamle {{other}} oynanırsa oyun aşağı yukarı eşit.",
+      "onlyWinsWorse": "Yalnızca bu kazandırır: sıradaki en iyi hamle {{other}} oynanırsa durumun daha kötü.",
+      "onlyHolds": "Yalnızca bu dayanır: sıradaki en iyi hamle {{other}} oynanırsa durumun daha kötü.",
+      "onlyLegal": "Tek yasal hamle.",
+      "castles": "Şahı güvene alır ve bir kaleyi oyuna sokar.",
+      "develops": "Oyuna giren taş: {{piece}}.",
+      "centre": "Merkezde alan kazandırır.",
       "strongest": "Buradaki en güçlü hamle."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Taktikler",
       "endgames": "Oyun Sonları",
       "strategy": "Strateji"
+    },
+    "end": {
+      "stalemate": "{{san}} sonrası yasal hamle kalmıyor: pat, berabere.",
+      "material": "Berabere: mat için yeterli taş kalmadı.",
+      "repetition": "Berabere: aynı konum üç kez oluştu.",
+      "fifty": "Berabere: elli hamle boyunca ne taş alındı ne piyon oynandı.",
+      "mated": "{{san}} şah mat.",
+      "pawnLost": "{{san}} sonrası terfi edecek piyon kalmadı.",
+      "promoted": "Yeni vezir alınamaz.",
+      "held": "Motor artık sana karşı bir kazanç görmüyor."
     }
   },
   "analysis": {

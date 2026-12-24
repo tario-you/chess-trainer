@@ -448,6 +448,13 @@
       "check": "先将军，再走 {{next}}。",
       "setsUp": "为 {{next}} 做准备。",
       "promotes": "兵升变为后。",
+      "onlyWinsEven": "只有这步能赢：若走次佳的 {{other}}，局面大致均势。",
+      "onlyWinsWorse": "只有这步能赢：若走次佳的 {{other}}，你会处于劣势。",
+      "onlyHolds": "只有这步能守住：若走次佳的 {{other}}，你会处于劣势。",
+      "onlyLegal": "唯一合法的着法。",
+      "castles": "让王更安全，并让车投入战斗。",
+      "develops": "出动{{piece}}。",
+      "centre": "在中心占据空间。",
       "strongest": "此处最强的一着。"
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "战术",
       "endgames": "残局",
       "strategy": "战略"
+    },
+    "end": {
+      "stalemate": "{{san}} 之后没有合法着法：逼和，和棋。",
+      "material": "和棋：剩下的子力不足以将杀。",
+      "repetition": "和棋：同一局面出现了三次。",
+      "fifty": "和棋：五十回合内没有吃子，也没有动兵。",
+      "mated": "{{san}} 是将杀。",
+      "pawnLost": "{{san}} 之后没有兵可以升变了。",
+      "promoted": "新的后不会被吃掉。",
+      "held": "引擎认为对方已经无法赢你。"
     }
   },
   "analysis": {

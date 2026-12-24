@@ -1,5 +1,5 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
-import { sharedEngine, type Score } from '../../engine/engine'
+import { sharedEngine, type PvLine, type Score } from '../../engine/engine'
 import { PIECE_VALUE, playUci, uciOf } from '../../chess/util'
 import { discoveredAfter, forkAfter, isBackRankMate, pinAfter, skewerAfter, trappedAfter, type Target } from '../../chess/tactics'
 import { explainMove, type Explanation } from '../review/explain'
@@ -18,7 +18,10 @@ export type Reason =
   | { key: 'threatMate'; next: string }
   | { key: 'forced'; reply: string }
   | { key: 'check' | 'setsUp'; next: string }
-  | { key: 'promotes' | 'strongest' }
+  | { key: 'develops'; piece: Target }
+  /** the engine's reasons: what the next best move, `other`, would have come to */
+  | { key: 'onlyWinsEven' | 'onlyWinsWorse' | 'onlyHolds'; other: string }
+  | { key: 'promotes' | 'castles' | 'centre' | 'onlyLegal' | 'strongest' }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const value = (p: PieceSymbol) => (p === 'k' ? 100 : PIECE_VALUE[p])
@@ -84,6 +87,8 @@ export function whyRight(fen: string, uci: string, reply?: string, next?: string
   // taken back at a loss, and the solution goes on: the piece was given up for what follows
   if (answer?.captured && answer.to === m.to && follow && value(m.piece) > (taken ? value(taken.piece) : 0))
     return { key: 'sacrifice', piece: { piece: m.piece, square: m.to }, reply: answer.san, next: follow.san }
+  // mate next outweighs whatever else the move does on the way
+  if (follow?.san.endsWith('#')) return { key: c.inCheck() ? 'check' : 'setsUp', next: follow.san }
   if (m.promotion === 'q') return { key: 'promotes' }
 
   const fork = forkAfter(fen, uci)
@@ -111,6 +116,57 @@ export function whyRight(fen: string, uci: string, reply?: string, next?: string
     }
   if (follow) return { key: 'setsUp', next: follow.san }
   return { key: 'strongest' }
+}
+
+/** What an opening move is for, when it does nothing sharper. */
+export function whyOpening(fen: string, uci: string): Reason | null {
+  const m = playUci(new Chess(fen), uci)
+  if (!m) return null
+  if (m.isKingsideCastle() || m.isQueensideCastle()) return { key: 'castles' }
+  const home = m.color === 'w' ? '1' : '8'
+  if ((m.piece === 'n' || m.piece === 'b') && m.from[1] === home) return { key: 'develops', piece: { piece: m.piece, square: m.to } }
+  if (m.piece === 'p' && 'cde'.includes(m.to[0]) && '45'.includes(m.to[1])) return { key: 'centre' }
+  return null
+}
+
+const wins = (s: Standing) => s === 'winning' || s === 'slowMate'
+
+/** Why `uci` is right by the engine's best lines from `fen`: pure, so it can be tested without an engine. */
+export function readBest(fen: string, uci: string, lines: PvLine[]): Reason {
+  const c = new Chess(fen)
+  if (c.moves().length === 1) return { key: 'onlyLegal' }
+  const mine = lines.find((l) => l.pv[0] === uci)
+  const rival = lines.find((l) => l.pv[0] && l.pv[0] !== uci)
+  if (mine && rival) {
+    const solver = c.turn()
+    const [here, there] = [standingOf(mine.score, solver), standingOf(rival.score, solver)]
+    const other = playUci(c, rival.pv[0])?.san
+    if (other && wins(here) && !wins(there)) return { key: there === 'worse' ? 'onlyWinsWorse' : 'onlyWinsEven', other }
+    if (other && here === 'even' && there === 'worse') return { key: 'onlyHolds', other }
+  }
+  return whyRight(fen, uci, mine?.pv[1], mine?.pv[2])
+}
+
+const best = new Map<string, Reason>()
+
+/** Asks Stockfish why a move is right when the board alone does not say; null when a newer search took its place. */
+export async function whyBest(fen: string, uci: string): Promise<Reason | null> {
+  const id = `${fen} ${uci}`
+  const known = best.get(id)
+  if (known) return known
+  const r = await sharedEngine().search(fen, { movetime: 600, multipv: 2 })
+  if (r.stopped) return null
+  const lines = r.lines.slice()
+  if (!lines.some((l) => l.pv[0] === uci)) {
+    const c = new Chess(fen)
+    if (!playUci(c, uci)) return null
+    const after = await sharedEngine().search(c.fen(), { movetime: 400 })
+    if (after.stopped) return null
+    if (after.lines[0]) lines.push({ ...after.lines[0], pv: [uci, ...after.lines[0].pv] })
+  }
+  const why = readBest(fen, uci, lines)
+  best.set(id, why)
+  return why
 }
 
 /** What a line wins and gives up for the side that starts it, most valuable first. */

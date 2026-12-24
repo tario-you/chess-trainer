@@ -12,7 +12,9 @@ import { uciArrow } from '../../board/shapes'
 import { usePuzzle, type PuzzleLine } from '../puzzles/usePuzzle'
 import { TrainerStatus } from '../puzzles/TrainerStatus'
 import { TrainerBoard, TrainerNav, TryAgain, useEnter, usePuzzleMarks } from '../puzzles/PuzzleBoard'
-import { PuzzleCoach } from '../puzzles/PuzzleCoach'
+import { PuzzleCoach, reasonText } from '../puzzles/PuzzleCoach'
+import { useWhys } from '../puzzles/useWhys'
+import { whyOpening, whyRight } from '../puzzles/why'
 
 export default function OpeningTrainer() {
   const { color = 'w' } = useParams()
@@ -22,7 +24,7 @@ export default function OpeningTrainer() {
 }
 
 function Trainer({ side }: { side: 'w' | 'b' }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const nav = useNavigate()
   const [queue, setQueue] = useState<RepertoireRow[] | null>(null)
   /** cards on this side, due or not: none means the repertoire has no lines yet */
@@ -81,6 +83,15 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
   /** a wrong move on show with its answer, before it is taken back */
   const flashing = pz.status === 'wrong' || pz.status === 'refuted'
   const marks = usePuzzleMarks(pz)
+  // the card's move says why it is in the repertoire, once it is played
+  const answered = done ? card : null
+  const right = useMemo(() => {
+    if (!answered) return []
+    const why = whyRight(answered.fen, answered.uci)
+    return [{ fen: answered.fen, uci: answered.uci, why: why.key === 'strongest' ? (whyOpening(answered.fen, answered.uci) ?? why) : why }]
+  }, [answered])
+  const why = useWhys(right)[0]
+  const whyText = why && reasonText(why, t, i18n.language)
 
   const next = async () => {
     if (!queue) return
@@ -146,7 +157,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
             )}
             {card && !result && <p className="text-lg font-bold">{t('openings.yourMove')}</p>}
             <div role="status">
-              {card && result === 'right' && <TrainerStatus size="md" tone="right" title={t('openings.rightRep')} />}
+              {card && result === 'right' && <TrainerStatus size="md" tone="right" title={t('openings.rightRep')} sub={whyText} />}
               {card && flashing && <PuzzleCoach pz={pz} />}
               {card && !flashing && (result === 'wrong' || result === 'fixed') && (
                 <TrainerStatus
@@ -154,7 +165,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
                   tone="wrong"
                   motion={result === 'wrong' ? 'shake' : null}
                   title={t('openings.wrongRep', { san: card.san })}
-                  sub={result === 'wrong' && t('openings.playShown')}
+                  sub={result === 'wrong' ? t('openings.playShown') : whyText}
                 />
               )}
             </div>

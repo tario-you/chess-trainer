@@ -165,7 +165,7 @@ describe('the review of a variant game', () => {
     // Black let the mate go with 2... a6
     const source = variantSource(saved('kingofthehill', ['f2f3', 'e7e5', 'g2g4', 'a7a6'], '*'), koth, rules)
     const mate = source.rules.play(source.parsed.fens[3], 'd8h4')!
-    expect(await source.retryScore(4, 'd8h4', mate.fen)).toEqual({ mate: 0, cp: -1 })
+    expect(await source.retryScore(4, 'd8h4', mate.fen)).toEqual({ score: { mate: 0, cp: -1 }, pv: [] })
     source.dispose()
   })
 

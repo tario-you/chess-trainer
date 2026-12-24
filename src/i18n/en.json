@@ -448,6 +448,13 @@
       "check": "A check that sets up {{next}}.",
       "setsUp": "It sets up {{next}}.",
       "promotes": "The pawn becomes a queen.",
+      "onlyWinsEven": "Only this wins: after {{other}}, the next best, the game is about even.",
+      "onlyWinsWorse": "Only this wins: after {{other}}, the next best, you are worse.",
+      "onlyHolds": "Only this holds: after {{other}}, the next best, you are worse.",
+      "onlyLegal": "The only legal move.",
+      "castles": "It gets the king safe and brings a rook into play.",
+      "develops": "It brings {{piece}} into the game.",
+      "centre": "It takes space in the centre.",
       "strongest": "The strongest move here."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Tactics",
       "endgames": "Endgames",
       "strategy": "Strategy"
+    },
+    "end": {
+      "stalemate": "{{san}} leaves no legal move: stalemate, a draw.",
+      "material": "A draw: too few pieces are left to mate.",
+      "repetition": "A draw: the same position came up three times.",
+      "fifty": "A draw: fifty moves without a capture or a pawn move.",
+      "mated": "{{san}} is checkmate.",
+      "pawnLost": "After {{san}} no pawn is left to promote.",
+      "promoted": "The new queen can't be taken.",
+      "held": "The engine sees no win against you any more."
     }
   },
   "analysis": {

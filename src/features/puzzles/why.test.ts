@@ -1,8 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
+import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { playUci } from '../../chess/util'
-import { readRefutation, spoils, whyRight } from './why'
+import { bestmoveOf, lineCollector } from '../../engine/info'
+import { readBest, readRefutation, spoils, whyOpening, whyRight } from './why'
+
+/** The app's own Stockfish, run by node. */
+function stockfish() {
+  const e = spawn('node', ['node_modules/stockfish/bin/stockfish-19-lite-single.js'])
+  let take: ((line: string) => void) | null = null
+  let rest = ''
+  e.stdout.on('data', (d) => {
+    const lines = (rest + d).split('\n')
+    rest = lines.pop()!
+    for (const l of lines) take?.(l.trim())
+  })
+  const best = (fen: string, movetime: number) =>
+    new Promise<ReturnType<ReturnType<typeof lineCollector>['result']>>((done) => {
+      const found = lineCollector(fen.split(' ')[1] === 'w', 2)
+      take = (l) => {
+        if (!found.take(l)) return
+        take = null
+        done(found.result(bestmoveOf(l)))
+      }
+      e.stdin.write(`setoption name MultiPV value 2\nposition fen ${fen}\ngo movetime ${movetime}\n`)
+    })
+  return { best, quit: () => e.kill() }
+}
 
 describe('why a right move works', () => {
   it('names the pin that makes a mate a mate', () => {
@@ -31,6 +56,34 @@ describe('why a right move works', () => {
   })
 })
 
+describe('a move with mate to follow', () => {
+  it('is told by the mate, not by a pin or a fork on the way', () => {
+    // the rook's check also holds the bishop on c8 in front of the rook on a8
+    expect(whyRight('r1b3k1/5ppp/8/8/8/4r3/3R4/3R2K1 w - - 0 1', 'd2d8', 'e3e8', 'd8e8')).toEqual({ key: 'check', next: 'Rxe8#' })
+    expect(whyRight('6k1/5ppp/8/8/8/2r5/3R4/3R2K1 w - - 0 1', 'd2d7', 'c3a3', 'd7d8')).toMatchObject({ key: 'setsUp', next: 'Rd8#' })
+  })
+})
+
+describe('a move the board says nothing about', () => {
+  const line = (pv: string, cp: number, multipv = 1) => ({ multipv, depth: 20, score: { cp }, pv: pv.split(' ') })
+
+  it('is told by what the next best move costs', () => {
+    const fen = '8/8/7P/5P1p/2p4k/P7/1PK5/r1B5 w - - 0 56'
+    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 600), line('c2c3 a1c1', 0, 2)])).toEqual({ key: 'onlyWinsEven', other: 'Kc3' })
+    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 600), line('c2c3 a1c1', -300, 2)])).toEqual({ key: 'onlyWinsWorse', other: 'Kc3' })
+    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 0), line('c2c3 a1c1', -300, 2)])).toEqual({ key: 'onlyHolds', other: 'Kc3' })
+  })
+
+  it('is told by its only alternative being none, or by what an opening move is for', () => {
+    expect(readBest('7k/8/8/8/8/8/5q2/7K w - - 0 1', 'h1h1', []).key).toBe('strongest')
+    expect(readBest('k7/8/8/8/8/8/1r6/K7 w - - 0 1', 'a1b2', []).key).toBe('onlyLegal')
+    expect(whyOpening('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'g1f3')).toEqual({ key: 'develops', piece: { piece: 'n', square: 'f3' } })
+    expect(whyOpening('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4')).toEqual({ key: 'centre' })
+    expect(whyOpening('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', 'e1g1')).toEqual({ key: 'castles' })
+    expect(whyOpening('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'a2a3')).toBeNull()
+  })
+})
+
 describe('what a line wins', () => {
   it('leaves even trades out', () => {
     const c = new Chess('r3k2r/8/8/1N6/8/8/8/R3K3 w - - 0 1')
@@ -53,9 +106,10 @@ describe('the answer to a wrong move', () => {
 })
 
 describe('the puzzles in the app', () => {
-  it('have a reason for each move of the solution, and nearly all of them name something', () => {
+  it('have a real reason for each move of the solution, from the board or from the engine', async () => {
     const index = JSON.parse(readFileSync('public/data/puzzles/index.json', 'utf8')) as { buckets: Record<string, number> }
     const count: Record<string, number> = {}
+    const vague: [string, string][] = []
     let n = 0
     for (const b of Object.keys(index.buckets)) {
       const rows = JSON.parse(readFileSync(`public/data/puzzles/r${b}.json`, 'utf8')) as [string, string, string][]
@@ -66,6 +120,7 @@ describe('the puzzles in the app', () => {
         for (let k = 1; k < moves.length; k += 2) {
           const why = whyRight(c.fen(), moves[k], moves[k + 1], moves[k + 2])
           count[why.key] = (count[why.key] ?? 0) + 1
+          if (why.key === 'strongest') vague.push([c.fen(), moves[k]])
           n++
           playUci(c, moves[k])
           if (moves[k + 1]) playUci(c, moves[k + 1])
@@ -73,6 +128,9 @@ describe('the puzzles in the app', () => {
       }
     }
     if (process.env.SHOW) console.log(n, Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((100 * v) / n).toFixed(1)}%`).join(', '))
-    expect((count.strongest ?? 0) / n).toBeLessThan(0.1)
+    expect(vague.length / n).toBeLessThan(0.1)
+    const engine = stockfish()
+    for (const [fen, uci] of vague) expect(readBest(fen, uci, (await engine.best(fen, 600)).lines).key, `${fen} ${uci}`).not.toBe('strongest')
+    engine.quit()
   }, 60_000)
 })

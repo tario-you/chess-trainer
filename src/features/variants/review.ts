@@ -148,14 +148,14 @@ export function variantSource(row: Pick<GameRow, 'pgn' | 'moves' | 'startFen'>, 
       const g = rules.gameAt(variant, parsed.startFen)
       try {
         const end = moves.every((m) => g.push(m)) ? g.end() : null
-        if (end) return endScore(end)
+        if (end) return { score: endScore(end), pv: [] }
       } finally {
         g.dispose()
       }
       const r = await (engine ??= new FairyEngine()).search(variant, parsed.startFen, moves, reviewStrength(RETRY_DEPTH), fenTurn(fenAfter))
       const score = r?.lines[0]?.score ?? r?.score
       if (!score) throw new Error('search interrupted')
-      return score
+      return { score, pv: r?.lines[0]?.pv ?? [] }
     },
     // a single-threaded engine is only stopped by ending its worker; the next search starts another
     stop: () => engine?.cancel(),

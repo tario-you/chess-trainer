@@ -448,6 +448,13 @@
       "check": "Un jaque que prepara {{next}}.",
       "setsUp": "Prepara {{next}}.",
       "promotes": "El peón se convierte en dama.",
+      "onlyWinsEven": "Solo esto gana: con {{other}}, la siguiente mejor, la partida queda igualada.",
+      "onlyWinsWorse": "Solo esto gana: con {{other}}, la siguiente mejor, quedas peor.",
+      "onlyHolds": "Solo esto aguanta: con {{other}}, la siguiente mejor, quedas peor.",
+      "onlyLegal": "La única jugada legal.",
+      "castles": "Pone al rey a salvo y activa una torre.",
+      "develops": "Pone en juego {{piece}}.",
+      "centre": "Gana espacio en el centro.",
       "strongest": "La jugada más fuerte aquí."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Táctica",
       "endgames": "Finales",
       "strategy": "Estrategia"
+    },
+    "end": {
+      "stalemate": "{{san}} no deja ninguna jugada legal: ahogado, tablas.",
+      "material": "Tablas: quedan muy pocas piezas para dar mate.",
+      "repetition": "Tablas: la misma posición se dio tres veces.",
+      "fifty": "Tablas: cincuenta jugadas sin capturas ni avances de peón.",
+      "mated": "{{san}} es jaque mate.",
+      "pawnLost": "Tras {{san}} no queda ningún peón que promocionar.",
+      "promoted": "La nueva dama no se puede capturar.",
+      "held": "El motor ya no ve cómo ganarte."
     }
   },
   "analysis": {

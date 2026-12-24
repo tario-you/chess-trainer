@@ -448,6 +448,13 @@
       "check": "Um xeque que prepara {{next}}.",
       "setsUp": "Prepara {{next}}.",
       "promotes": "O peão vira dama.",
+      "onlyWinsEven": "Só este lance ganha: depois de {{other}}, o segundo melhor, o jogo fica quase igual.",
+      "onlyWinsWorse": "Só este lance ganha: depois de {{other}}, o segundo melhor, você fica pior.",
+      "onlyHolds": "Só este lance segura: depois de {{other}}, o segundo melhor, você fica pior.",
+      "onlyLegal": "O único lance legal.",
+      "castles": "Deixa o rei seguro e põe uma torre em jogo.",
+      "develops": "Põe em jogo {{piece}}.",
+      "centre": "Ganha espaço no centro.",
       "strongest": "O lance mais forte aqui."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Táticas",
       "endgames": "Finais",
       "strategy": "Estratégia"
+    },
+    "end": {
+      "stalemate": "{{san}} não deixa nenhum lance legal: afogamento, empate.",
+      "material": "Empate: restam poucas peças para dar mate.",
+      "repetition": "Empate: a mesma posição apareceu três vezes.",
+      "fifty": "Empate: cinquenta lances sem captura nem lance de peão.",
+      "mated": "{{san}} é xeque-mate.",
+      "pawnLost": "Depois de {{san}}, não resta peão para promover.",
+      "promoted": "A nova dama não pode ser capturada.",
+      "held": "O motor não vê mais como ganhar de você."
     }
   },
   "analysis": {

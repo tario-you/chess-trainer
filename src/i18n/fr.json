@@ -448,6 +448,13 @@
       "check": "Un échec qui prépare {{next}}.",
       "setsUp": "Cela prépare {{next}}.",
       "promotes": "Le pion devient une dame.",
+      "onlyWinsEven": "Seul ce coup gagne : après {{other}}, le meilleur coup suivant, la partie est à peu près égale.",
+      "onlyWinsWorse": "Seul ce coup gagne : après {{other}}, le meilleur coup suivant, vous êtes moins bien.",
+      "onlyHolds": "Seul ce coup tient : après {{other}}, le meilleur coup suivant, vous êtes moins bien.",
+      "onlyLegal": "Le seul coup légal.",
+      "castles": "Cela met le roi à l’abri et active une tour.",
+      "develops": "Cela met en jeu {{piece}}.",
+      "centre": "Cela gagne de l’espace au centre.",
       "strongest": "Le coup le plus fort ici."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Tactique",
       "endgames": "Finales",
       "strategy": "Stratégie"
+    },
+    "end": {
+      "stalemate": "{{san}} ne laisse aucun coup légal : pat, partie nulle.",
+      "material": "Nulle : il reste trop peu de pièces pour mater.",
+      "repetition": "Nulle : la même position est apparue trois fois.",
+      "fifty": "Nulle : cinquante coups sans prise ni coup de pion.",
+      "mated": "{{san}} est échec et mat.",
+      "pawnLost": "Après {{san}}, il ne reste aucun pion à promouvoir.",
+      "promoted": "La nouvelle dame ne peut pas être prise.",
+      "held": "Le moteur ne voit plus de gain contre vous."
     }
   },
   "analysis": {

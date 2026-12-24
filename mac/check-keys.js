@@ -206,7 +206,7 @@
       await press('c7')
       await until('the reply', () => pieces().c7 && !button('Hint')?.disabled && placed(), 3000)
       await wait(700)
-      if (!/is correct/.test(text())) throw new Error('the right move is not told as right')
+      if (!/is correct\s+\S+ \S+/.test(text())) throw new Error('the right move is not told as right, with its reason')
       await walk(2)
       // a wrong move in a lesson is answered too
       const here = placed()
@@ -235,6 +235,40 @@
       await changed(mine, 'the reply').catch(() => until('the reply', () => placed() !== mine, 8000))
       await wait(300)
       await walk(2)
+      // the queen given away: the panel names the move, the answer to it and how the game ended
+      await click('Retry')
+      await until('the start again', () => placed() === start)
+      await move('h1e4')
+      await until('the end', () => /Qe4\+ is wrong/.test(text()) && /Black answers Kxe4/.test(text()) && /too few pieces are left/.test(text()), 8000)
+      await until('the king on e4', () => pieces().e4?.endsWith('bking') && !pieces().e5, 1500)
+      await wait(400)
+      await send({ shot: 'practice-lost' })
+    })
+    await check('A goal met against the engine', async () => {
+      await go('/lessons/rule-of-the-square')
+      for (const [i, m] of ['e3d4', 'a4a5'].entries()) {
+        await until('my piece', () => text().includes(`Step ${i + 1} of 3`) && pieces()[m.slice(0, 2)] && !button('Hint')?.disabled)
+        await move(m)
+        await click('Next')
+      }
+      await until('the practice', () => pieces().f3 && pieces().c4)
+      const far = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1]))
+      for (let i = 0; i < 12 && !/Goal achieved/.test(text()); i++) {
+        const find = (kind) => Object.entries(pieces()).find(([, v]) => v.slice(1) === kind)?.[0]
+        await press(await until('my turn', () => find('bking')))
+        const to = await until('its moves', () => (marked('move-dest').length ? marked('move-dest').map((el) => el.cgKey) : null), 8000)
+        const pawn = find('wpawn')
+        const was = placed()
+        // the pawn itself, or else the way to where it will be two moves on
+        const ahead = pawn[0] + Math.min(8, Number(pawn[1]) + 2)
+        await press(to.includes(pawn) ? pawn : to.sort((a, b) => far(a, ahead) - far(b, ahead))[0])
+        await changed(was, 'my move')
+        const mine = placed()
+        await until('the reply', () => /Goal achieved/.test(text()) || placed() !== mine, 8000)
+        await wait(250)
+      }
+      if (!/Goal achieved!\s+A draw: too few pieces/.test(text())) throw new Error('the goal is met without its reason')
+      await send({ shot: 'practice-held' })
     })
     await check('Openings explorer', async () => {
       await go('/openings')
@@ -259,6 +293,8 @@
       if (!arrows().includes('#ffaa00')) throw new Error('the right move is not shown in yellow: ' + arrows())
       await move('g1f3')
       await until('Next', () => button('Next'))
+      if (!/It brings the knight on f3 into the game/.test(text())) throw new Error('the card does not say why its move is right')
+      await send({ shot: 'card-right' })
       await walk(3)
     })
     await check('Two players, to the mate and its dialog', async () => {
@@ -326,13 +362,46 @@
       const here = placed()
       await move('e8e7')
       await until('the answer', () => /Ke7 is wrong/.test(text()) && /White answers \S+/.test(text()), 12000)
-      if (!arrows().includes('#f85544') || marked('wrong')[0]?.cgKey !== 'e7') throw new Error('the answer is not drawn')
+      await until('the answer on the board', () => arrows().includes('#f85544') && marked('wrong')[0]?.cgKey === 'e7', 1500)
       await send({ shot: 'review-wrong' })
       await click('Try again')
       await back(here, 'Try again to take it back')
       await move('g8f6')
-      await until('the reason', () => /Nf6 is correct/.test(text()), 5000)
+      await until('the reason', () => /Nf6 is correct\s+(?!The strongest)\S+ \S+/.test(text()), 5000)
       await send({ shot: 'review-right' })
+    })
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    await seed('games', {
+      id: 'koth', source: 'local', variant: 'kingofthehill', startFen: start, moves: ['e2e4', 'e7e5', 'g1f3', 'a7a6'], white: 'White', black: 'Black', result: '*', date: Date.now(),
+      pgn: `[White "White"]\n[Black "Black"]\n[Result "*"]\n[Variant "kingofthehill"]\n[SetUp "1"]\n[FEN "${start}"]\n\n1. e4 e5 2. Nf3 a6 *`,
+      review: { depth: 12, accuracy: { white: 90, black: 70 }, moves: [mv(1, 'w', 'book'), mv(2, 'b', 'best'), mv(3, 'w', 'best'), mv(4, 'b', 'mistake', { san: 'a6', uci: 'a7a6', bestUci: 'b8c6', bestSan: 'Nc6' })], curve: [50, 50, 50, 50, 50] },
+    })
+    await check("A variant's review", async () => {
+      await go('/review/koth?ply=4')
+      const sq = async (s) => {
+        const r = document.querySelector(`[data-sq=${s}]`).getBoundingClientRect()
+        await send({ press: [r.left + r.width / 2, r.top + r.height / 2] })
+        await wait(150)
+      }
+      await until('the variant board', () => document.querySelector('.vboard .vpiece'), 15000)
+      await click('Retry')
+      await wait(300)
+      const here = placed()
+      await sq('f8')
+      await sq('a3')
+      await until('the answer', () => /Ba3 is wrong\s+White answers \S+\s+\S+/.test(text()), 15000)
+      await send({ shot: 'variant-wrong' })
+      await click('Try again')
+      await back(here, 'Try again to take it back')
+      // the game's own mistake again is not left bare either
+      await sq('a7')
+      await sq('a6')
+      await until('the answer to the same mistake', () => /a6 is wrong\s+White answers \S+\s+\S+/.test(text()), 15000)
+      await click('Try again')
+      await back(here, 'Try again after the same mistake')
+      await sq('b8')
+      await sq('c6')
+      await until('the reason', () => /Nc6 is correct\s+It sets up \S+/.test(text()), 15000)
     })
     await check('My mistakes', async () => {
       await go('/puzzles/mistakes')

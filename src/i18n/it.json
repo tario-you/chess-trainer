@@ -448,6 +448,13 @@
       "check": "Uno scacco che prepara {{next}}.",
       "setsUp": "Prepara {{next}}.",
       "promotes": "Il pedone diventa donna.",
+      "onlyWinsEven": "Solo questa vince: dopo {{other}}, la seconda migliore, la partita è circa pari.",
+      "onlyWinsWorse": "Solo questa vince: dopo {{other}}, la seconda migliore, stai peggio.",
+      "onlyHolds": "Solo questa tiene: dopo {{other}}, la seconda migliore, stai peggio.",
+      "onlyLegal": "L’unica mossa legale.",
+      "castles": "Mette il re al sicuro e attiva una torre.",
+      "develops": "Mette in gioco {{piece}}.",
+      "centre": "Guadagna spazio al centro.",
       "strongest": "La mossa più forte qui."
     }
   },
@@ -567,6 +574,16 @@
       "tactics": "Tattica",
       "endgames": "Finali",
       "strategy": "Strategia"
+    },
+    "end": {
+      "stalemate": "{{san}} non lascia mosse legali: stallo, patta.",
+      "material": "Patta: restano troppo pochi pezzi per dare matto.",
+      "repetition": "Patta: la stessa posizione si è ripetuta tre volte.",
+      "fifty": "Patta: cinquanta mosse senza catture né mosse di pedone.",
+      "mated": "{{san}} è scacco matto.",
+      "pawnLost": "Dopo {{san}} non resta nessun pedone da promuovere.",
+      "promoted": "La nuova donna non può essere catturata.",
+      "held": "Il motore non vede più come batterti."
     }
   },
   "analysis": {
