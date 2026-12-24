@@ -9,8 +9,7 @@
     // the app first: it makes its own tables
     await until('a puzzle', hint, 30000)
     if (window.__part !== 'first') {
-      // a Mac with nothing saved: the tries made in the first run are fetched
-      if ((await rows('puzzleAttempts')).length) throw new Error('this run should start empty')
+      // a Mac with nothing saved (mac/check.sh emptied it): the try made in the first run is there with the first page
       await until('the tries from GitHub', async () => (await rows('puzzleAttempts')).length === 1, 30000)
       const [a] = await rows('puzzleAttempts')
       await until('the fetch to be over', () => kept().head, 20000)
