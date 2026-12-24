@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Move } from 'chess.js'
+import { ArrowUUpLeft } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
 import type { Target } from '../../chess/tactics'
 import { uciOf } from '../../chess/util'
@@ -9,6 +10,7 @@ import { describeWhy } from '../review/Coach'
 import { TrainerStatus, useLingering } from './TrainerStatus'
 import type { PuzzleState } from './usePuzzle'
 import { useWhys } from './useWhys'
+import type { Explainer } from './explain'
 import { spoils, whyRight, type Reason, type Refutation } from './why'
 
 const on = (x: Target, t: TFunction) => t(`review.pieceOn.${x.piece}`, { square: x.square })
@@ -23,17 +25,34 @@ export function reasonText(r: Reason, t: TFunction, lang: string): string {
   return t(`puzzles.why.${r.key}`, parts)
 }
 
+/** What the move tried runs into, when it has a name: told before the answer, which is another move. */
+export const slipText = (a: Refutation, t: TFunction, lang: string) => (!a.mates && a.reason ? describeWhy(a.reason, t, lang) : null)
+
 /** What the opponent's answer does to a wrong move. */
 export function refutationText(a: Refutation, t: TFunction, lang: string): string | null {
   if (a.mates) return t('puzzles.after.mate')
-  const what = a.reason ? describeWhy(a.reason, t, lang) : a.takes ? t('puzzles.after.takes', { piece: on(a.takes, t) }) : a.idea ? reasonText(a.idea, t, lang) : null
+  const what = a.reason ? null : a.takes ? t('puzzles.after.takes', { piece: on(a.takes, t) }) : a.idea ? reasonText(a.idea, t, lang) : null
   // a wrong move that still wins, or only draws, is told as that: the loss of a piece alone would not explain it
-  const standing = a.standing && (!what || a.idea || a.standing !== 'worse') ? t(`puzzles.after.${a.standing}`) : null
+  const standing = a.standing && ((!what && !a.reason) || a.idea || a.standing !== 'worse') ? t(`puzzles.after.${a.standing}`) : null
   return [what, standing].filter(Boolean).join(' ') || null
 }
 
+/** What the engine's answer does to a move tried out, and who stands better then. */
+export function whatIfText(pz: PuzzleState, t: TFunction, lang: string): string | null {
+  const { answer, steps } = pz.branch!
+  if (steps.at(-1)?.move?.san.endsWith('#') && !answer?.reply) return t('puzzles.why.mate')
+  if (!answer) return null
+  if (answer.mates) return t('puzzles.after.mate')
+  if (answer.standing === 'stalemate') return t('puzzles.after.stalemate')
+  const what = refutationText({ ...answer, standing: null }, t, lang)
+  const { cp = 0, mate } = answer.score ?? {}
+  const lead = mate !== undefined ? mate * 1000 : cp
+  const stands = !answer.score ? null : Math.abs(lead) < 80 ? 'levelGame' : `${lead > 0 ? 'white' : 'black'}${Math.abs(lead) < 250 ? 'Better' : 'Wins'}`
+  return [what, stands && t(`puzzles.${stands}`)].filter(Boolean).join(' ') || null
+}
+
 /** The reasons that name the move to come: kept until the line is over. */
-const GIVES_AWAY = new Set<Reason['key']>(['sacrifice', 'threatMate', 'check', 'setsUp', 'strongest'])
+const GIVES_AWAY = new Set<Reason['key']>(['sacrifice', 'threatMate', 'check', 'setsUp', 'strongest', 'forcedThen'])
 
 interface Told {
   move: Move
@@ -62,7 +81,7 @@ export function useTold(pz: PuzzleState, whole: boolean): Told[] {
  * does about a wrong one, and at the end why each move of the solution works. The verdicts sit in a polite
  * live region that stays mounted, so screen readers announce each one.
  */
-export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in place of whose turn it is */ idle?: ReactNode; /** in place of "correct" at the end */ doneTitle?: string }) {
+export function PuzzleCoach({ pz, idle, doneTitle, ex }: { pz: PuzzleState; /** the explanation, where there is one to ask for */ ex?: Explainer | null; /** in place of whose turn it is */ idle?: ReactNode; /** in place of "correct" at the end */ doneTitle?: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const { status, end, answer, trial } = pz
@@ -86,6 +105,7 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
   else if (wrong && tried) {
     const reply = answer?.reply
     const text = answer ? refutationText(answer, t, lang) : null
+    const slip = answer && slipText(answer, t, lang)
     notice = <TrainerStatus key={`w${pz.misses}`} tone="wrong" strong title={t('puzzles.moveWrong', { san: tried.san })} />
     body = (
       <div className="mt-3 rounded-lg bg-panel-2 p-3" data-testid="answer">
@@ -93,6 +113,7 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
           <p className="text-ui text-fg-2">{t('puzzles.answering')}</p>
         ) : (
           <>
+            {slip && <p className="mb-1.5 text-ui text-fg-2">{slip}</p>}
             {reply && <p className="font-bold">{t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san })}</p>}
             {text && <p className={`text-ui text-fg-2 ${reply ? 'mt-0.5' : ''}`}>{text}</p>}
             {!reply && !text && <p className="text-ui text-fg-2">{t('puzzles.incorrect')}</p>}
@@ -100,11 +121,14 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
         )}
       </div>
     )
+  } else if (pz.branch) {
+    notice = <h2 className="text-xl font-extrabold">{t('puzzles.whatIf', { san: pz.branch.steps[0].move!.san })}</h2>
+    body = <WhatIf pz={pz} />
   } else if (over) {
     const title = end === 'solved' ? (doneTitle ?? t('puzzles.solved')) : end === 'found' ? t('puzzles.gotIt') : end === 'shown' ? t('puzzles.theSolution') : tried ? t('puzzles.moveWrong', { san: tried.san }) : t('puzzles.failed')
     const sub = end === 'found' ? t(pz.misses ? 'puzzles.afterMiss' : 'puzzles.afterHint') : undefined
     notice = <TrainerStatus key={end} tone={end === 'missed' ? 'wrong' : 'right'} strong motion="pop" title={title} sub={sub} />
-    body = <Solution pz={pz} told={told} />
+    body = ex?.open ? <Line pz={pz} /> : <Solution pz={pz} told={told} />
   } else if (lastTold && status !== 'loading' && status !== 'checking') {
     const why = GIVES_AWAY.has(lastTold.why.key) ? null : reasonText(lastTold.why, t, lang)
     notice = <TrainerStatus key={`c${lastTold.ply}`} tone="right" title={t('puzzles.moveRight', { san: lastTold.move.san })} sub={why ?? undefined} />
@@ -118,6 +142,7 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
         {notice}
         {body}
       </div>
+      {over && ex?.open && <Explanation ex={ex} />}
       {turn &&
         (idle !== undefined ? (
           idle
@@ -132,6 +157,70 @@ export function PuzzleCoach({ pz, idle, doneTitle }: { pz: PuzzleState; /** in p
             </div>
           </div>
         ))}
+    </div>
+  )
+}
+
+/** Moves as buttons in a row: each shows its position. */
+function Moves({ pz, from, to }: { pz: PuzzleState; from: number; to: { san: string }[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-1" data-testid="line">
+      {to.map(({ san }, i) => (
+        <button key={i} className={`tabular rounded-md px-2 py-1 text-ui font-bold ${pz.ply === from + i ? 'bg-raise' : 'bg-panel-2 text-fg-2 hover:bg-raise'}`} onClick={() => pz.goto(from + i)} aria-current={pz.ply === from + i || undefined}>
+          {san}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The solution in one row, to walk through while it is explained below. */
+function Line({ pz }: { pz: PuzzleState }) {
+  const start = pz.steps.findIndex((s, i) => i > pz.base && s.move?.color === pz.solverColor)
+  return start < 0 ? null : <Moves pz={pz} from={start} to={pz.steps.slice(start).flatMap((s) => (s.move ? [s.move] : []))} />
+}
+
+/** A move tried out in place of the solution's: what the engine plays against it and how that leaves the game. */
+function WhatIf({ pz }: { pz: PuzzleState }) {
+  const { t, i18n } = useTranslation()
+  const { steps, after, answer, busy } = pz.branch!
+  const text = whatIfText(pz, t, i18n.language)
+  const reply = answer?.reply
+  const slip = answer && slipText(answer, t, i18n.language)
+  return (
+    <div data-testid="whatif">
+      <div className="mt-3 rounded-lg bg-panel-2 p-3">
+        {busy ? (
+          <p className="text-ui text-fg-2">{t('puzzles.answering')}</p>
+        ) : (
+          <>
+            {slip && <p className="mb-1.5 text-ui text-fg-2">{slip}</p>}
+            {reply && <p className="font-bold">{t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san })}</p>}
+            {text && <p className="mt-0.5 text-ui text-fg-2">{text}</p>}
+          </>
+        )}
+      </div>
+      {steps.length > 2 && <Moves pz={pz} from={after + 1} to={steps.flatMap((s) => (s.move ? [s.move] : []))} />}
+      <button className="btn mt-3 w-full" onClick={() => pz.toLine()}>
+        <ArrowUUpLeft size={20} weight="bold" /> {t('puzzles.backToSolution')}
+      </button>
+    </div>
+  )
+}
+
+/** What Claude Code makes of it, as it is being written. */
+export function Explanation({ ex }: { ex: Explainer }) {
+  const { t } = useTranslation()
+  const { text, busy, problem } = ex
+  return (
+    <div className="mt-3 space-y-2 leading-relaxed" data-testid="explanation" data-busy={busy || undefined} aria-live="polite" aria-busy={busy}>
+      {problem ? (
+        <p className="text-ui text-fg-2">{t(`puzzles.explain${problem[0].toUpperCase()}${problem.slice(1)}`)}</p>
+      ) : text ? (
+        text.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)
+      ) : (
+        <p className="animate-pulse text-ui text-fg-2 motion-reduce:animate-none">{t('puzzles.explaining')}</p>
+      )}
     </div>
   )
 }
@@ -154,7 +243,7 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
   const long = told.length > LONG
   const whys = useWhys(useMemo(() => told.map(({ move, why }) => ({ fen: move.before, uci: uciOf(move), why })), [told]))
   return (
-    <div className="mt-3" data-testid="solution">
+    <div className="mt-3 in-data-tight:mt-1.5" data-testid="solution">
       <ol className={long ? '' : 'space-y-1'}>
         {told.map(({ move, ply }, i) => {
           const why = whys[i]
@@ -191,6 +280,11 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
           )}
         </p>
       )}
+      {pz.free && (
+        <p className="mt-2 px-3 text-sm text-fg-3" data-drop={0}>
+          {t('puzzles.whatIfHow')}
+        </p>
+      )}
     </div>
   )
 }
@@ -199,10 +293,10 @@ function Solution({ pz, told }: { pz: PuzzleState; told: Told[] }) {
  * The coach's row in a puzzle panel: shorter on a phone, so the buttons below are not pushed under the tab bar. It
  * never shrinks: a panel too small for a long solution scrolls instead.
  */
-export function StatusBlock({ pz }: { pz: PuzzleState }) {
+export function StatusBlock({ pz, ex }: { pz: PuzzleState; ex?: Explainer | null }) {
   return (
-    <div className="flex min-h-[80px] shrink-0 items-center gap-3 p-4 lg:min-h-[132px]">
-      <PuzzleCoach pz={pz} />
+    <div className="flex min-h-[80px] shrink-0 items-center gap-3 p-4 in-data-tight:py-2 lg:min-h-[132px]">
+      <PuzzleCoach pz={pz} ex={ex} />
     </div>
   )
 }

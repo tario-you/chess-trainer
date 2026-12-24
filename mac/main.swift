@@ -34,6 +34,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var window: NSWindow!
     var web: WKWebView!
     let progress = Progress()
+    let explain = Explain()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let config = WKWebViewConfiguration()
@@ -46,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         #else
         config.userContentController.addScriptMessageHandler(progress, contentWorld: .page, name: "progress")
         #endif
+        config.userContentController.addScriptMessageHandler(explain, contentWorld: .page, name: "explain")
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self

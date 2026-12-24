@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { GraduationCap } from '@phosphor-icons/react'
@@ -14,13 +14,15 @@ import { StatusBlock } from '../puzzles/PuzzleCoach'
 import { NoPuzzles } from '../puzzles/NoPuzzles'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from '../puzzles/PuzzleBoard'
 import { COMEBACK, pickNext, type Pick } from './pick'
-import { learn, motifRating, motifRows, motifsOf, skillFrom, type Skill } from './skill'
+import { learn, motifRating, motifRows, motifsOf, rating, skillFrom, type Skill } from './skill'
 import { recordTraining } from './record'
 import { useGithub } from '../../sync/github'
 import { useRoom } from '../../ui/useRoom'
 import { PuzzleTurnBar } from '../puzzles/TurnBar'
 import { dropKept, readKept, useKept, type Progress } from '../puzzles/kept'
 import { Signed } from '../puzzles/Signed'
+import { usePast } from '../puzzles/past'
+import { useExplain } from '../puzzles/explain'
 
 const WEAKEST_SHOWN = 8
 
@@ -129,11 +131,39 @@ export default function Train() {
     })
   }
 
-  const pz = usePuzzle(puzzle, { answerWrong: true, onMiss: () => record(false), onDone: record, from })
-  useKept<Given>(SLOT, pick && { pick, result }, pz)
+  // the puzzles before this one, to look at again; the one given stays where it was left
+  const trained = () => attempts.current.filter((a) => a.mode === 'train').slice(0, recorded.current ? -1 : undefined)
+  const { past, back, on, again: retryPast } = usePast(trained, key)
+  const shown = past?.puzzle ?? puzzle
+  const pz = usePuzzle(shown, {
+    answerWrong: true,
+    whatIf: true,
+    onMiss: () => !past && record(false),
+    onDone: (solved) => !past && record(solved),
+    from: past ? past.from : from,
+  })
+  useKept<Given>(SLOT, past ? null : pick && { pick, result }, pz)
+  const goBack = back && (() => {
+    if (!past) setFrom(readKept<Given>(SLOT)?.progress ?? null)
+    back()
+  })
   const done = pz.status === 'solved' || pz.status === 'failed'
   // on a page too short for all of it: the list of tactics goes first, and only a very long solution asks for more
   const panel = useRoom<HTMLElement>()
+
+  // a puzzle looked back at shows the skills as they were right after it
+  const then = useMemo(() => {
+    if (!past || !attempts.current.length) return null
+    const { row } = past
+    const earlier = attempts.current.filter((a) => a.date < row.date)
+    const motifs = motifsOf(past.puzzle.themes)
+    const s = skillFrom(earlier)
+    const was = motifs.map((m) => motifRating(s, m))
+    const fresh = !earlier.some((a) => a.puzzleId === row.puzzleId)
+    if (fresh) learn(s, row.rating, motifs, row.solved, row.date)
+    return { skill: s, result: { solved: row.solved, back: null, moved: fresh ? Object.fromEntries(motifs.map((m, i) => [m, motifRating(s, m) - was[i]])) : null } satisfies Result }
+  }, [past?.row]) // eslint-disable-line react-hooks/exhaustive-deps -- the row alone says which
+  const ex = useExplain(shown, pz, skill.current ? rating(skill.current) : 1200)
 
   if (empty)
     return (
@@ -146,22 +176,30 @@ export default function Train() {
     )
 
   const s = skill.current
+  const onNext = past ? on : () => void next()
   const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })
-  const lesson = pick?.puzzle.themes.map((th) => [th, LESSON[th]] as const).find(([, id]) => id)
+  const lesson = shown?.themes.map((th) => [th, LESSON[th]] as const).find(([, id]) => id)
   // each skill the puzzle asks for, with the player's rating and what this try did to it
-  const skills = s && puzzle ? motifsOf(puzzle.themes).map((m) => ({ name: t(`themes.${m}`), rating: motifRating(s, m), moved: result?.moved?.[m] ?? null })) : []
+  const told = then ? then.result : result
+  const at = then?.skill ?? s
+  const skills = at && shown ? motifsOf(shown.themes).map((m) => ({ name: t(`themes.${m}`), rating: motifRating(at, m), moved: told?.moved?.[m] ?? null })) : []
   const firstMiss = puzzle && attempts.current.find((a) => a.puzzleId === puzzle.id && !a.solved)
 
   return (
     <BoardLayout
-      board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
-      turn={<PuzzleTurnBar pz={pz} onNext={() => void next()} skills={result ? skills : undefined} />}
+      board={shown ? <PuzzleBoard key={past ? `${past.row.id}${past.from ? '' : ' again'}` : key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
+      turn={<PuzzleTurnBar pz={pz} onNext={onNext} onPrev={goBack ?? null} ex={ex} skills={told ? skills : undefined} />}
       side={
         <Panel ref={panel} className="flex flex-col overflow-y-auto">
-          <Skills skills={skills} result={result} />
-          <StatusBlock pz={pz} />
+          <Skills skills={skills} result={told} />
+          <StatusBlock pz={pz} ex={ex} />
 
-          {puzzle && pick && done && (
+          {past && done && (
+            <p className="tabular px-4 pb-4 text-sm text-fg-3" data-testid="why" data-drop={-1}>
+              {t('puzzles.puzzleRating', { rating: past.puzzle.rating })} · {date.format(past.row.date)}
+            </p>
+          )}
+          {!past && puzzle && pick && done && (
             <div className="tabular space-y-0.5 px-4 pb-4 text-sm text-fg-3" data-testid="why" data-drop={-1}>
               {pick.why === 'again' && firstMiss && <p className="text-ui font-semibold text-fg">{t('train.again', { date: date.format(firstMiss.date) })}</p>}
               <p>
@@ -173,16 +211,19 @@ export default function Train() {
 
           <PuzzleActions
             pz={pz}
-            onNext={() => void next()}
+            onNext={onNext}
+            onPrev={goBack ?? null}
+            ex={ex}
             onRetry={() => {
+              if (past) return retryPast()
               // practice: the first try is already counted
               setFrom(null)
               setPick((p) => p && { ...p, puzzle: { ...p.puzzle } })
               setKey((k) => k + 1)
             }}
           >
-            <AnalyzeButton puzzle={puzzle} />
-            {result && !result.solved && lesson && (
+            <AnalyzeButton puzzle={shown} />
+            {told && !told.solved && lesson && (
               <Link to={`/lessons/${lesson[1]}`} className="btn col-span-2">
                 <GraduationCap size={20} weight="bold" /> {t('train.lesson', { motif: t(`themes.${lesson[0]}`) })}
               </Link>

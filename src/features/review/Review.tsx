@@ -32,7 +32,7 @@ import { annotatedPgn } from './pgnExport'
 import { aboutReply, bestLineAt, explainPly, positionScore } from './explain'
 import { playLine, type PlayedMove } from './rules'
 import { evalBefore } from './retry'
-import { reasonText, refutationText } from '../puzzles/PuzzleCoach'
+import { reasonText, refutationText, slipText } from '../puzzles/PuzzleCoach'
 import { refute, standingOf, whyBest, whyRight, type Reason } from '../puzzles/why'
 import { chessSource, type ReviewSource } from './source'
 import { NO_OVERLAY, overlayReducer, overlayView, type OverlayAction } from './overlay'
@@ -475,6 +475,7 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
       const again = () => dispatch({ type: 'retry', phase: 'waiting' })
       let reply: PlayedMove | null
       let does: string | null
+      let slip: string | null = null
       if (variant) {
         // the search that found the move wrong already has the answer to it
         reply = line[0] ? rules.play(m.fen, line[0]) : null
@@ -484,9 +485,10 @@ function ReviewScreen({ row, source }: { row: GameRow; source: ReviewSource }) {
         if (gen !== retryGen.current) return
         if (!found) return again()
         reply = found.reply && { ...found.reply, fen: found.reply.after }
+        slip = slipText(found, t, i18n.language)
         does = refutationText(found, t, i18n.language)
       }
-      const lines = [reply && t(fenTurn(m.fen) === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), does].filter((x) => x !== null)
+      const lines = [slip, reply && t(fenTurn(m.fen) === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), does].filter((x) => x !== null)
       setTold({ title: t('puzzles.moveWrong', { san: m.san }), lines, answer: reply && reply.from + reply.to, square: m.to })
       if (!reply) return
       playMoveSound(reply)

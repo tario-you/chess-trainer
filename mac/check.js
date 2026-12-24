@@ -83,6 +83,97 @@
     return wrongFirst
   }
 
+  const here = () => key(pieces(), black())
+  const arrow = async (k) => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+    await wait(260)
+  }
+  /** Once a puzzle is over: back to its start, another move than the solution's, the engine's answer, and back. */
+  const whatIf = async (p) => {
+    const over = here()
+    const moves = p[2].split(' ')
+    await arrow('Home')
+    for (let i = 0; i < 12; i++) await arrow('ArrowLeft')
+    await arrow('ArrowRight')
+    const start = here()
+    const side = black() ? 'b' : 'w'
+    let went = null
+    for (const [sq, v] of Object.entries(pieces())) {
+      if (v[1] !== side) continue
+      await press(sq)
+      const to = marked('move-dest').map(squareOf).find((d) => sq + d !== moves[1].slice(0, 4))
+      if (to && !(v.endsWith('pawn') && /[18]$/.test(to))) { await press(to); went = sq + to; break }
+      await press(sq)
+    }
+    const panel = () => document.querySelector('[data-testid=whatif]')
+    await until('what if', () => /^What if .+\?/.test(coach().innerText) && panel(), 3000)
+    const said = await until('the engine to answer', () => (/answers|mate|draw/i.test(panel().innerText) && !/Back to the solution/.test(panel().innerText.split('\n')[0]) ? panel().innerText.split('\n').filter((x) => x.trim()) : null), 6000)
+    if (!/(White|Black) is (winning|better)|about even|mate|draw/.test(said.join(' '))) throw new Error('what if does not say who stands better: ' + said)
+    await log(`   what if ${went}: ${coach().innerText.split('\n')[0]} ${said.slice(0, 2).join('. ')}`)
+    if (turnBar().dataset.turn !== (black() ? 'b' : 'w')) throw new Error('the bar does not say whose turn it is after ' + went)
+    if (went && document.querySelector('[data-testid=tactics]') && leftOut()) throw new Error('left out though it fits: ' + leftOut())
+    await send({ shot: 'whatif' })
+    const tried = here()
+    await arrow('a')
+    if (here() === tried) throw new Error('the keys do not walk the moves tried')
+    await arrow('d')
+    if (here() !== tried) throw new Error('the keys do not come back to the move tried')
+    button('Back to the solution').click()
+    await wait(350)
+    if (panel() || here() !== start) throw new Error('back is not where the move was made')
+    // the solution's own move from here is the solution
+    await press(moves[1].slice(0, 2))
+    await press(moves[1].slice(2, 4))
+    await wait(350)
+    if (panel() || here() === start) throw new Error("the solution's own move is taken for another")
+    for (let i = 0; i < 12; i++) await arrow('ArrowRight')
+    if (here() !== over) throw new Error('the solution does not end where it did')
+  }
+  /** Explain: written as it comes, closed and opened again, about this puzzle. */
+  const explained = async () => {
+    const words = () => document.querySelector('[data-testid=explanation]')?.innerText
+    const line = [...document.querySelectorAll('[data-testid=solution] b')].map((b) => b.textContent)
+    button('Explain').click()
+    await until('Claude at work', () => /Claude is looking/.test(words()), 1500)
+    await until('the first words', () => /was loose/.test(words()) && document.querySelector('[data-testid=explanation]').dataset.busy, 9000)
+    await until('all of it', () => !document.querySelector('[data-testid=explanation]').dataset.busy, 5000)
+    if (!line.every((san) => words().includes(san))) throw new Error(`explained ${words()} for ${line}`)
+    if (!terms().some((x) => x.textContent === 'fork' && x.closest('[data-testid=explanation]'))) throw new Error('chess words in the explanation are not explained')
+    if (leftOut()) throw new Error('left out though it fits: ' + leftOut())
+    await send({ shot: 'explained' })
+    button('Hide').click()
+    await wait(150)
+    if (words() || !reasons().length) throw new Error('the explanation does not close')
+    button('Explain').click()
+    await wait(150)
+    if (!/was loose/.test(words())) throw new Error('an explanation given once is asked for again')
+    button('Hide').click()
+    await wait(150)
+    await log('   explained: ' + line.join(' '))
+  }
+  /** Back over the last puzzles and forward again, to the one on the board, with nothing recorded. */
+  const lookBack = async (past, n) => {
+    const before = (await rows('puzzleAttempts')).length
+    const now = past.at(-1), text0 = coach().dataset.end
+    for (let i = 1; i <= n; i++) {
+      button('Previous').click()
+      const was = past.at(-1 - i)
+      await until('puzzle ' + was.id, () => here() === was.at && /Next puzzle/.test(text()), 5000)
+      const told = skills()?.map((x) => x.join(' ')).join()
+      if (told !== was.told) throw new Error(`${was.id} looked back at shows ${told}, it was ${was.told}`)
+      if (!reasons().length) throw new Error('a puzzle looked back at has no solution')
+    }
+    await send({ shot: 'previous' })
+    for (let i = n - 1; i >= 0; i--) {
+      button('Next puzzle').click()
+      await until('puzzle ' + past.at(-1 - i).id, () => here() === past.at(-1 - i).at, 5000)
+    }
+    await wait(300)
+    if (coach().dataset.end !== text0 || skills()?.map((x) => x.join(' ')).join() !== now.told) throw new Error('the puzzle come back to is not as it was')
+    if ((await rows('puzzleAttempts')).length !== before) throw new Error('looking back was recorded')
+    await log(`   back over ${n} puzzles and forward again`)
+  }
+
   try {
     await log('page ' + location.href)
     let frames = 0
@@ -98,6 +189,8 @@
     await log(`puzzles in the app: ${bank.size}`)
     const N = window.__puzzles ?? 24
     const rating = new Map()
+    /** what each puzzle said when it was over */
+    const past = []
     const NOT = /^(crushing|advantage|equality|short|long|veryLong|oneMove|master|masterVsMaster|superGM|opening|middlegame|endgame|mate|mateIn[45]|clearance|smotheredMate|promotion|discoveredCheck|doubleCheck|queensideAttack|capturingDefender|interference|attackingF2F7|xRayAttack|enPassant|castling|underPromotion|zugzwang|(bishop|knight|queen|queenRook)Endgame|\w+Mate)$/
     for (let n = 0; n < N; n++) {
       const p = await until('a puzzle on the board', () => !/Next puzzle/.test(text()) && /to move/.test(text()) && board() && find(), 12000)
@@ -127,7 +220,11 @@
       if (/Level|Today/.test(t)) throw new Error('the level or the day is back on the panel')
       const why = document.querySelector('[data-testid=why]').innerText.replace(/\n+/g, ' | ')
       await log(`${String(n + 1).padStart(2)} ${wrong ? 'missed' : 'solved'} ${p[3]}${again ? ' (seen before)' : ''} · ${told.map((x) => x.join(' ')).join(', ')} · ${why}`)
+      past.push({ id: p[0], told: told.map((x) => x.join(' ')).join(), at: key(pieces(), black()) })
       if (n === 2) await send({ shot: 'missed' })
+      if (n === 3 || n === 7) await whatIf(p)
+      if (n === 4) await explained()
+      if (n === 6) await lookBack(past, 3)
       if (n === N - 1) await send({ shot: 'training' })
       if (n % 2) button('Next puzzle').click()
       else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -146,6 +243,12 @@
     const given = key(pieces(), black())
     const kept = () => JSON.parse(localStorage.getItem('oc-puzzle:train')).pick.puzzle.id
     const id = kept()
+    // the one before, from a puzzle not answered yet, and back to it
+    button('Previous').click()
+    await until('the last one', () => here() === past.at(-1).at, 5000)
+    button('Next puzzle').click()
+    await until('the unanswered one', () => here() === given && status() === 'playing', 5000)
+    if (kept() !== id) throw new Error('looking back changed the puzzle given')
     await log(`given ${id}${early === given ? '' : ', first seen before its opening move'}`)
     for (const [away, there] of [['#/puzzles', /Run modes/], ['#/', /What are we training/]]) {
       location.hash = away

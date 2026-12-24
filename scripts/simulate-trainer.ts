@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import type { PuzzleAttemptRow } from '../src/db/db'
 import type { Puzzle } from '../src/features/puzzles/puzzlesData'
 import { pickNext, type Source } from '../src/features/train/pick'
-import { MOTIFS, learn, levelOf, motifsOf, newSkill, offset, placed, rating, skillFrom } from '../src/features/train/skill'
+import { MOTIFS, learn, motifsOf, newSkill, offset, placed, rating, skillFrom } from '../src/features/train/skill'
 
 const PLAYERS = Number(process.argv[2] ?? 24)
 const TRIES = Number(process.argv[3] ?? 600)
@@ -85,9 +85,9 @@ async function run(trueRating: number, growth: number, mix: 'mean' | 'worst', bl
   }
   // the screen rebuilds the skill from the history: it has to come out the same
   const replay = skillFrom(attempts)
-  if (Math.abs(replay.mean[0] - s.mean[0]) > 1e-6 || replay.level !== s.level) throw new Error('replay differs')
+  if (Math.abs(replay.mean[0] - s.mean[0]) > 1e-6) throw new Error('replay differs')
   const known = MOTIFS.map((m, i) => ({ est: offset(s, m).mean, real: gaps[i], n: s.seen[i + 1] })).filter((x) => x.n >= 8)
-  return { ...out, corr: corr(known.map((x) => x.est), known.map((x) => x.real)), level: s.level, realLevel: levelOf(trueRating + growth) }
+  return { ...out, corr: corr(known.map((x) => x.est), known.map((x) => x.real)) }
 }
 
 const only = process.argv[4]
@@ -97,10 +97,9 @@ for (const [name, growth, mix, blind] of [['steady', 0, 'mean', false], ['steady
   for (let i = 0; i < PLAYERS; i++) r.push(await run([700, 1000, 1300, 1700][i % 4], growth, mix, blind))
   const worst = Math.max(...r.map((x) => x.placedAt))
   console.log(name)
-  console.log(`  level found after ${mean(r.map((x) => x.placedAt)).toFixed(1)} puzzles (slowest ${worst}), off by ${mean(r.map((x) => x.placeError)).toFixed(0)} points`)
+  console.log(`  rating found after ${mean(r.map((x) => x.placedAt)).toFixed(1)} puzzles (slowest ${worst}), off by ${mean(r.map((x) => x.placeError)).toFixed(0)} points`)
   console.log(`  solved first try ${(100 * mean(r.map((x) => mean(x.solved.map(Number))))).toFixed(1)}%, forecast ${(100 * mean(r.map((x) => mean(x.predicted)))).toFixed(1)}%`)
   console.log(`  second half: rating minus real ${mean(r.map((x) => mean(x.lag))).toFixed(0)}, spread ${mean(r.map((x) => Math.sqrt(mean(x.lag.map((l) => l * l))))).toFixed(0)}`)
   console.log(`  weak spots: correlation with the real ones ${mean(r.map((x) => x.corr)).toFixed(2)}; ${(100 * mean(r.map((x) => x.weakest / x.fresh))).toFixed(0)}% of new puzzles on the 5 weakest of ${MOTIFS.length} tactics, ${(100 * mean(r.map((x) => x.lateWeakest / x.late))).toFixed(0)}% in the second half`)
   console.log(`  comebacks ${(100 * mean(r.map((x) => x.again / (x.again + x.fresh)))).toFixed(0)}% of puzzles; same tactic twice in a row ${r.reduce((a, x) => a + x.repeats, 0)}`)
-  console.log(`  level at the end ${mean(r.map((x) => x.level)).toFixed(1)}, real ${mean(r.map((x) => x.realLevel)).toFixed(1)}`)
 }

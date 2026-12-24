@@ -3,10 +3,16 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, until, board, black, pieces, key, status, skills, rows } = window.checkTools
+  const { send, wait, until, board, black, pieces, key, status, skills, rows } = window.checkTools
   const hint = () => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim() === 'Hint' && !b.disabled)
   try {
     await until('the board', () => board() && status() === 'playing' && hint())
+    // a piece still on its way to its square reads as being on another
+    let at
+    do {
+      at = key(pieces(), black())
+      await wait(250)
+    } while (at !== key(pieces(), black()))
     const same = key(pieces(), black()) === localStorage.getItem('check-given')
     const before = (await rows('puzzleAttempts')).length
     hint().click()

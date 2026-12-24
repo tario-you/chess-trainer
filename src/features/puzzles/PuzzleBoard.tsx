@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowCounterClockwise, ArrowRight, Eye, Lightbulb, MagnifyingGlass } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, ChatText, Eye, Lightbulb, MagnifyingGlass } from '@phosphor-icons/react'
 import { Board, type BoardProps } from '../../board/Board'
 import { uciArrow } from '../../board/shapes'
-import { uciLineToSan } from '../../chess/util'
+import { fenTurn, uciLineToSan } from '../../chess/util'
 import { MoveNav } from '../analysis/MoveNav'
 import { TurnFlash } from './TurnBar'
+import type { Explainer } from './explain'
 import { solverColor, type Puzzle } from './puzzlesData'
 import type { PuzzleState } from './usePuzzle'
 import { overlayOpen } from '../../ui/kit'
@@ -18,14 +19,14 @@ type Browse = Pick<PuzzleState, 'ply' | 'total' | 'atLive' | 'goto'>
  * A trainer's board. While `running`, a press on a position browsed back to returns to the newest, where moves are
  * made; `onPress` takes the press instead (a wrong move is taken back by it), before the board sees it.
  */
-export function TrainerBoard({ at, running, onPress, ...board }: { at: Browse; running: boolean; onPress?: () => void } & BoardProps) {
+export function TrainerBoard({ at, running, free, onPress, ...board }: { at: Browse; running: boolean; /** every position takes a move, not only the newest */ free?: boolean; onPress?: () => void } & BoardProps) {
   const press = () => {
     if (onPress) onPress()
     else if (running && !at.atLive) at.goto(at.total)
   }
   return (
     <div onPointerDown={(e) => e.button === 0 && press()}>
-      <Board {...board} movable={at.atLive ? board.movable : 'none'} />
+      <Board {...board} movable={at.atLive || free ? board.movable : 'none'} />
     </div>
   )
 }
@@ -48,28 +49,31 @@ export const TrainerNav = ({ at }: { at: Browse }) => <MoveNav ply={at.ply} tota
 export function PuzzleBoard({ pz, locked = false }: { pz: PuzzleState; locked?: boolean }) {
   const side = pz.solverColor
   const marks = usePuzzleMarks(pz)
+  const over = pz.status === 'solved' || pz.status === 'failed'
+  const free = !locked && pz.free && !pz.branch?.busy
   return (
     <div className="relative">
       <TrainerBoard
         at={pz}
-        running={!locked && pz.status !== 'solved' && pz.status !== 'failed'}
+        running={!locked && !over}
+        free={free}
         fen={pz.fen}
         orientation={side}
         lastMove={pz.lastMove}
         highlights={pz.highlights}
         {...marks}
-        movable={!locked && pz.canMove ? side : 'none'}
+        movable={free ? fenTurn(pz.fen) : !locked && pz.canMove ? side : 'none'}
         onMove={pz.onMove}
         onPress={!locked && pz.status === 'refuted' ? pz.tryAgain : undefined}
       />
-      {!locked && <TurnFlash color={side} />}
+      {!locked && !over && <TurnFlash color={side} />}
     </div>
   )
 }
 
 /** The two-column button row under a trainer's panel. */
 export function ActionGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 border-t border-line p-3">{children}</div>
+  return <div className="grid grid-cols-2 gap-2 border-t border-line p-3 in-data-tight:gap-1.5 in-data-tight:py-2 in-data-tight:[&_.btn]:min-h-9">{children}</div>
 }
 
 export function NextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
@@ -103,6 +107,15 @@ export function RetryButton({ onClick, children, className = '' }: { onClick: ()
   return (
     <button className={`btn ${className}`} onClick={onClick}>
       <ArrowCounterClockwise size={20} weight="bold" /> {children ?? t('puzzles.retry')}
+    </button>
+  )
+}
+
+export function ExplainButton({ ex, className = '' }: { ex: Explainer; className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <button className={`btn ${className}`} onClick={ex.toggle} aria-pressed={ex.open}>
+      <ChatText size={20} weight="bold" /> {t(ex.open ? 'puzzles.explainHide' : 'puzzles.explain')}
     </button>
   )
 }
@@ -158,6 +171,8 @@ export function PuzzleActions({
   onNext,
   nextLabel,
   onRetry,
+  onPrev,
+  ex,
   children,
 }: {
   pz: PuzzleState
@@ -165,10 +180,18 @@ export function PuzzleActions({
   /** what Next does when it is not "next puzzle" (the last of a run leads on to more puzzles) */
   nextLabel?: ReactNode
   onRetry: () => void
+  /** on a screen that can go back a puzzle; null while there is none before this one */
+  onPrev?: (() => void) | null
+  ex?: Explainer | null
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const done = pz.status === 'solved' || pz.status === 'failed'
+  const prev = onPrev !== undefined && (
+    <button className={`btn ${done && ex ? '' : 'col-span-2'}`} onClick={onPrev ?? undefined} disabled={!onPrev}>
+      <ArrowLeft size={20} weight="bold" /> {t('puzzles.prev')}
+    </button>
+  )
   useEnter(done ? onNext : pz.status === 'refuted' ? pz.tryAgain : undefined)
   return (
     // at hand under a solution longer than the panel, which scrolls behind
@@ -178,6 +201,8 @@ export function PuzzleActions({
         {done ? (
           <>
             {onNext && <NextButton onClick={onNext}>{nextLabel ?? t('puzzles.next')}</NextButton>}
+            {prev}
+            {ex && <ExplainButton ex={ex} className={prev ? '' : 'col-span-2'} />}
             <RetryButton onClick={onRetry} />
             {children}
           </>
@@ -186,6 +211,7 @@ export function PuzzleActions({
             <TryAgain pz={pz} />
             <HintButton onClick={pz.hint} disabled={pz.status !== 'playing' && pz.status !== 'refuted'} />
             <SolutionButton pz={pz} />
+            {prev}
           </>
         )}
       </ActionGrid>

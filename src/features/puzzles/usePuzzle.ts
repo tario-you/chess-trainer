@@ -62,6 +62,17 @@ export interface PuzzleOptions {
   answerWrong?: boolean
   /** where the puzzle was left: it goes on from there */
   from?: Progress | null
+  /** once the line is over any position takes a move, and the engine answers it */
+  whatIf?: boolean
+}
+
+/** A move tried out after the end, from the line's position `after`, with what the engine and the solver played on. */
+export interface Branch {
+  after: number
+  steps: Step[]
+  /** the engine's answer to the last move tried, once it is there */
+  answer: Refutation | null
+  busy: boolean
 }
 
 const NO_STEPS: Step[] = []
@@ -108,6 +119,9 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   /** wrong moves so far */
   const [misses, setMisses] = useState(0)
   const [end, setEnd] = useState<PuzzleEnd | null>(null)
+  const [branch, setBranch] = useState<Branch | null>(null)
+  /** the wrong moves of this sitting, with what answers them */
+  const [wrongs, setWrongs] = useState<{ move: string; reply?: string }[]>([])
   /** the position browsed to; null follows the newest */
   const [view, setView] = useState<number | null>(null)
   const [status, setStatus] = useState<PuzzleStatus>('loading')
@@ -161,6 +175,8 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     setAnswer(null)
     setMisses(0)
     setEnd(null)
+    setBranch(null)
+    setWrongs([])
     setView(null)
     setOwner(puzzle)
     setFailed(false)
@@ -239,6 +255,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
         setTrial({ steps: [stepOf(m)], after })
         setStatus('wrong')
         setMisses((n) => n + 1)
+        setWrongs((w) => [...w, { move: m.san }])
         if (!failed) {
           miss()
           if (optsRef.current.stopOnWrong) {
@@ -261,6 +278,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
               later(() => {
                 const { reply } = found ?? {}
                 if (reply) {
+                  setWrongs((w) => [...w.slice(0, -1), { move: m.san, reply: reply.san }])
                   playMoveSound(reply)
                   setTrial({ steps: [stepOf(m), stepOf(reply)], after })
                 }
@@ -328,6 +346,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     clearTimers()
     checkId.current++
     setFailed(true)
+    setBranch(null)
     const from = live.current.length - 1
     const whole = playOn(live.current, puzzle.moves.slice(from - base.current))
     show(whole)
@@ -346,10 +365,12 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
 
   const over = status === 'solved' || status === 'failed'
   const newest = steps.length - 1
-  // while the line runs, a wrong move and its answer follow the last right one; once it is over the solution does
-  const list = trial && !over ? [...steps.slice(0, trial.after + 1), ...trial.steps] : steps
+  // while the line runs, a wrong move and its answer follow the last right one; once it is over the solution does,
+  // or the moves tried in its place
+  const aside = over ? branch : trial
+  const list = aside ? [...steps.slice(0, aside.after + 1), ...aside.steps] : steps
   const last = list.length - 1
-  const onTrial = view === null && trial !== null
+  const onTrial = view === null && trial !== null && !branch
   const ply = onTrial ? trial.after + trial.steps.length : (view ?? last)
   const total = Math.max(last, ply)
 
@@ -358,7 +379,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     if (!puzzle || owner !== puzzle) return
     // the solution stops playing itself out once the solver takes over
     if (over) clearTimers()
-    if (trial && !over) {
+    if (aside) {
       const at = Math.max(0, Math.min(last, to))
       const { move } = list[at]
       if (move && at === ply + 1) playMoveSound(move)
@@ -375,7 +396,56 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   }
   useBoardKeys({ ply, total, goto, enabled: opts.keys !== false && !!puzzle })
 
-  const actions = { solverColor, onMove, hint, showSolution, goto, tryAgain }
+  /** Back from a move tried out: to the line's position `to`, or the one the move was made from. */
+  const toLine = (to?: number) => {
+    if (!branch) return to === undefined ? undefined : goto(to)
+    checkId.current++
+    clearTimers()
+    const at = Math.max(0, Math.min(newest, to ?? branch.after))
+    setBranch(null)
+    setView(at === newest ? null : at)
+  }
+
+  /** A move made from any position once the line is over: the engine plays the other side. */
+  const tryOut = (from: string, to: string, promotion?: string) => {
+    if (branch?.busy) return
+    clearTimers()
+    const { fen } = list[ply]
+    const next = !branch || ply <= branch.after ? steps[ply + 1]?.move : null
+    const board = new Chess(fen)
+    const m = playUci(board, from + to + pickPromotion(from, to, promotion, next ? uciOf(next) : '', useSettings.getState().autoQueen))
+    if (!m) return
+    playMoveSound(m)
+    setTrial(null)
+    setHighlights(undefined)
+    const uci = uciOf(m)
+    // the solution's own move goes on along the solution
+    if (next && uciOf(next) === uci) {
+      setBranch(null)
+      setView(ply + 1 === newest ? null : ply + 1)
+      return
+    }
+    const kept = branch && ply > branch.after ? branch : { after: ply, steps: [] }
+    const { after } = kept
+    const tried = [...kept.steps.slice(0, ply - after), stepOf(m)]
+    setView(null)
+    setBranch({ after, steps: tried, answer: null, busy: true })
+    const id = ++checkId.current
+    const since = performance.now()
+    void refute(fen, uci)
+      .catch(() => null)
+      .then((found) => {
+        if (id !== checkId.current) return
+        later(() => {
+          const reply = found?.reply
+          if (reply) playMoveSound(reply)
+          setBranch({ after, steps: reply ? [...tried, stepOf(reply)] : tried, answer: found, busy: false })
+        }, Math.max(0, ANSWER_DELAY - (performance.now() - since)))
+      })
+  }
+
+  const free = over && !!opts.whatIf
+  const actions = { solverColor, onMove: free ? tryOut : onMove, hint, showSolution, goto, tryAgain, toLine }
   if (!puzzle || owner !== puzzle)
     return {
       fen: puzzle?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1',
@@ -394,15 +464,18 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
       answer: null,
       misses: 0,
       end: null,
+      branch: null,
+      wrongs: [],
+      free: false,
       ...actions,
     }
   const shown = onTrial ? trial.steps[trial.steps.length - 1] : list[ply]
   /** the newest position: where moves are made, or the wrong move and its answer */
   const atLive = onTrial || ply === last
   // a verdict on the move that led here: the wrong move, or the right one of the solver's
-  const tried = trial?.steps[0] ?? null
+  const tried = branch ? null : (trial?.steps[0] ?? null)
   const wrong = !!tried && status !== 'checking' && shown === tried
-  const mine = !!shown.move && shown.move.color === solverColor && ply > base.current
+  const mine = !!shown.move && shown.move.color === solverColor && ply > base.current && !(branch && ply > branch.after)
   // the cross stays on the wrong piece under the answer, unless the answer took it
   const stands = !!tried && onTrial && status === 'refuted' && shown.last?.[1] !== tried.last?.[1] && !shown.move?.isEnPassant()
   const mark = wrong || stands ? { square: tried.last![1], ok: false } : !tried && mine ? { square: shown.last![1], ok: true } : null
@@ -411,7 +484,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     lastMove: shown.last,
     status,
     // the wrong move stays red under its answer; a hint belongs to the position it was asked in
-    highlights: tried && (wrong || (onTrial && status === 'refuted')) ? highlights : !tried && atLive ? highlights : undefined,
+    highlights: branch ? undefined : tried && (wrong || (onTrial && status === 'refuted')) ? highlights : !tried && atLive ? highlights : undefined,
     /** a tick or a cross on the square of the move shown */
     mark,
     failed,
@@ -428,6 +501,11 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     answer,
     misses,
     end,
+    /** the moves tried out in place of the solution */
+    branch,
+    wrongs,
+    /** any position shown takes a move of the side to move */
+    free,
     ...actions,
   }
 }

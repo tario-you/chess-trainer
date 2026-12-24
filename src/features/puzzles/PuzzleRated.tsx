@@ -8,6 +8,9 @@ import { usePuzzle } from './usePuzzle'
 import { StatusBlock } from './PuzzleCoach'
 import { PuzzleTurnBar } from './TurnBar'
 import { NoPuzzles } from './NoPuzzles'
+import { useExplain } from './explain'
+import { usePast } from './past'
+import { db, type PuzzleAttemptRow } from '../../db/db'
 import { dropKept, readKept, useKept, type Progress } from './kept'
 import { AnalyzeButton, PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 
@@ -91,11 +94,24 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
     setKey((k) => k + 1)
   }
 
-  const pz = usePuzzle(puzzle, {
+  // the puzzles before this one, to look at again; the one given stays where it was left
+  const tried = async () => {
+    const mode: PuzzleAttemptRow['mode'] = theme ? 'theme' : 'rated'
+    const all = daily ? [] : await db.puzzleAttempts.orderBy('date').filter((a) => !a.deleted && a.mode === mode && a.theme === theme).toArray()
+    return recorded.current && all.at(-1)?.puzzleId === recorded.current ? all.slice(0, -1) : all
+  }
+  const { past, back, on, again: retryPast } = usePast(tried, key)
+  const shown = past?.puzzle ?? puzzle
+  const goBack = back && (() => {
+    if (!past) setFrom(readKept<Given>(slot)?.progress ?? null)
+    back()
+  })
+  const pz = usePuzzle(shown, {
     answerWrong: true,
-    from,
+    whatIf: true,
+    from: past ? past.from : from,
     onDone: async (solved) => {
-      if (!puzzle || recorded.current === puzzle.id) return
+      if (past || !puzzle || recorded.current === puzzle.id) return
       recorded.current = puzzle.id
       const mine = attempt.current
       // the daily puzzle counts once: coming back to it later is practice
@@ -109,7 +125,8 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
     },
   })
 
-  useKept<Given>(slot, puzzle && { puzzle, delta }, pz)
+  useKept<Given>(slot, past ? null : puzzle && { puzzle, delta }, pz)
+  const ex = useExplain(shown, pz, rating ?? 1200)
 
   const done = pz.status === 'solved' || pz.status === 'failed'
 
@@ -125,11 +142,13 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
       </div>
     )
 
-  const onNext = daily ? () => void nav('/puzzles/rated') : () => void load()
+  const onNext = past ? on : daily ? () => void nav('/puzzles/rated') : () => void load()
+  const onPrev = daily ? undefined : (goBack ?? null)
+  const points = past ? null : delta
   return (
     <BoardLayout
-      board={puzzle ? <PuzzleBoard key={key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
-      turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={daily ? t('puzzles.more') : undefined} points={delta} />}
+      board={shown ? <PuzzleBoard key={past ? `${past.row.id}${past.from ? '' : ' again'}` : key} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
+      turn={<PuzzleTurnBar pz={pz} onNext={onNext} onPrev={onPrev} ex={ex} nextLabel={daily ? t('puzzles.more') : undefined} points={points} />}
       side={
         <Panel className="flex flex-col overflow-y-auto">
           <div className="border-b border-line p-4">
@@ -138,10 +157,10 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
               {rating !== null && !daily && (
                 <span className="tabular ml-auto rounded-md bg-panel-2 px-2.5 py-1 font-bold">
                   {rating}
-                  {delta !== null && (
-                    <span className={`ml-1.5 ${delta >= 0 ? 'text-win-text' : 'text-loss-text'}`}>
-                      {delta >= 0 ? '+' : '−'}
-                      {Math.abs(delta)}
+                  {points !== null && (
+                    <span className={`ml-1.5 ${points >= 0 ? 'text-win-text' : 'text-loss-text'}`}>
+                      {points >= 0 ? '+' : '−'}
+                      {Math.abs(points)}
                     </span>
                   )}
                 </span>
@@ -149,13 +168,13 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
             </div>
           </div>
 
-          <StatusBlock pz={pz} />
+          <StatusBlock pz={pz} ex={ex} />
 
-          {puzzle && done && (
+          {shown && done && (
             <p className="tabular px-4 pb-3 text-sm text-fg-3">
-              {t('puzzles.puzzleRating', { rating: puzzle.rating })}
+              {t('puzzles.puzzleRating', { rating: shown.rating })}
               {' · '}
-              {themeList(puzzle.themes, t, 4)}
+              {themeList(shown.themes, t, 4)}
             </p>
           )}
 
@@ -163,9 +182,11 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
             pz={pz}
             onNext={onNext}
             nextLabel={daily ? t('puzzles.more') : undefined}
-            onRetry={retry}
+            onRetry={past ? retryPast : retry}
+            onPrev={onPrev}
+            ex={ex}
           >
-            <AnalyzeButton puzzle={puzzle} />
+            <AnalyzeButton puzzle={shown} />
           </PuzzleActions>
         </Panel>
       }

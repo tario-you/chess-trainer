@@ -1,8 +1,9 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js'
-import { sharedEngine, type PvLine, type Score } from '../../engine/engine'
+import { sharedEngine, type Score, type SearchResult } from '../../engine/engine'
 import { PIECE_VALUE, playUci, uciOf } from '../../chess/util'
 import { discoveredAfter, forkAfter, isBackRankMate, pinAfter, skewerAfter, trappedAfter, type Target } from '../../chess/tactics'
 import { explainMove, type Explanation } from '../review/explain'
+import { purposeOf, type Purpose, type Search } from './purpose'
 
 /** Why a move of the solution works, read off the board. */
 export type Reason =
@@ -17,10 +18,11 @@ export type Reason =
   | { key: 'takesFree' | 'takesMore' | 'takes' | 'attacks' | 'trapped'; piece: Target }
   | { key: 'threatMate'; next: string }
   | { key: 'forced'; reply: string }
+  | { key: 'forcedThen'; reply: string; next: string }
   | { key: 'check' | 'setsUp'; next: string }
   | { key: 'develops'; piece: Target }
-  /** the engine's reasons: what the next best move, `other`, would have come to */
-  | { key: 'onlyWinsEven' | 'onlyWinsWorse' | 'onlyHolds'; other: string }
+  /** the engine's reasons, for a move the board alone says nothing about */
+  | Purpose
   | { key: 'promotes' | 'castles' | 'centre' | 'onlyLegal' | 'strongest' }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
@@ -105,7 +107,7 @@ export function whyRight(fen: string, uci: string, reply?: string, next?: string
   if (mate) return { key: 'threatMate', next: mate }
   const trapped = trappedAfter(fen, uci)
   if (trapped) return { key: 'trapped', piece: trapped }
-  if (answer && c.moves().length === 1) return { key: 'forced', reply: answer.san }
+  if (answer && c.moves().length === 1) return follow ? { key: 'forcedThen', reply: answer.san, next: follow.san } : { key: 'forced', reply: answer.san }
   if (taken && !follow) return { key: 'takes', piece: taken }
   if (follow && c.inCheck()) return { key: 'check', next: follow.san }
   // one thing worth taking, newly attacked by the piece that moved
@@ -129,43 +131,58 @@ export function whyOpening(fen: string, uci: string): Reason | null {
   return null
 }
 
-const wins = (s: Standing) => s === 'winning' || s === 'slowMate'
+/** Reasons that say little: the engine is asked for a better one. */
+export const VAGUE = new Set<Reason['key']>(['strongest', 'setsUp'])
 
-/** Why `uci` is right by the engine's best lines from `fen`: pure, so it can be tested without an engine. */
-export function readBest(fen: string, uci: string, lines: PvLine[]): Reason {
+/** Why `uci` is right, with an engine to ask; null when a newer search cut it short. The reason the board gave, `known`, stands when nothing plainer is found. */
+export async function findWhy(fen: string, uci: string, search: Search, known?: Reason): Promise<Reason | null> {
   const c = new Chess(fen)
   if (c.moves().length === 1) return { key: 'onlyLegal' }
-  const mine = lines.find((l) => l.pv[0] === uci)
-  const rival = lines.find((l) => l.pv[0] && l.pv[0] !== uci)
-  if (mine && rival) {
-    const solver = c.turn()
-    const [here, there] = [standingOf(mine.score, solver), standingOf(rival.score, solver)]
-    const other = playUci(c, rival.pv[0])?.san
-    if (other && wins(here) && !wins(there)) return { key: there === 'worse' ? 'onlyWinsWorse' : 'onlyWinsEven', other }
-    if (other && here === 'even' && there === 'worse') return { key: 'onlyHolds', other }
+  if (!playUci(c, uci) || c.isGameOver()) return known ?? { key: 'strongest' }
+  let cut = false
+  const ask: Search = async (at, movetime) => {
+    const r = await search(at, movetime)
+    if (r.stopped) cut = true
+    return r
   }
-  return whyRight(fen, uci, mine?.pv[1], mine?.pv[2])
+  const after = (await ask(c.fen(), 300)).lines[0]
+  if (cut || !after) return cut ? null : (known ?? { key: 'strongest' })
+  const line = { ...after, pv: [uci, ...after.pv] }
+  const board = whyRight(fen, uci, line.pv[1], line.pv[2])
+  if (!VAGUE.has(board.key)) return board
+  const purpose = await purposeOf(fen, uci, line, ask)
+  return cut ? null : (purpose ?? known ?? board)
 }
 
 const best = new Map<string, Reason>()
 
-/** Asks Stockfish why a move is right when the board alone does not say; null when a newer search took its place. */
-export async function whyBest(fen: string, uci: string): Promise<Reason | null> {
-  const id = `${fen} ${uci}`
-  const known = best.get(id)
-  if (known) return known
-  const r = await sharedEngine().search(fen, { movetime: 600, multipv: 2 })
-  if (r.stopped) return null
-  const lines = r.lines.slice()
-  if (!lines.some((l) => l.pv[0] === uci)) {
-    const c = new Chess(fen)
-    if (!playUci(c, uci)) return null
-    const after = await sharedEngine().search(c.fen(), { movetime: 400 })
-    if (after.stopped) return null
-    if (after.lines[0]) lines.push({ ...after.lines[0], pv: [uci, ...after.lines[0].pv] })
+/** One at a time: a search started while another runs would cut it short. */
+let turn: Promise<unknown> = Promise.resolve()
+export function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  const mine = turn.then(job, job)
+  turn = mine.catch(() => undefined)
+  return mine
+}
+
+/** The answer a player is waiting for: it goes before what the panel wants to know, which waits and starts over. */
+let urgent: Promise<unknown> | null = null
+
+/** A search for the panel. One cut short by the player's own move is made again after it. */
+export async function quietly(fen: string, movetime: number, multipv = 1): Promise<SearchResult> {
+  for (;;) {
+    while (urgent) await urgent
+    const r = await sharedEngine().search(fen, { movetime, multipv })
+    if (!r.stopped || !urgent) return r
   }
-  const why = readBest(fen, uci, lines)
-  best.set(id, why)
+}
+
+/** Asks Stockfish why a move is right when the board alone does not say; null when a newer search took its place. */
+export async function whyBest(fen: string, uci: string, known?: Reason): Promise<Reason | null> {
+  const id = `${fen} ${uci}`
+  const had = best.get(id)
+  if (had) return had
+  const why = await inTurn(() => findWhy(fen, uci, quietly, known))
+  if (why) best.set(id, why)
   return why
 }
 
@@ -235,11 +252,27 @@ export function readRefutation(fen: string, uci: string, pv: string[], score: Sc
   return { reply, idea: idea?.key === 'strongest' ? null : idea, reason: taken ? null : reason, takes: mates || (reason && !taken) ? null : takes, mates, standing: mates ? null : standingOf(score, solver), score }
 }
 
-/** Asks Stockfish what the opponent does about a wrong move; quick, since a player is waiting for it. */
-export async function refute(fen: string, uci: string): Promise<Refutation> {
+/** Asks Stockfish what the opponent does about a move; quick, since a player is waiting for it. */
+export function refute(fen: string, uci: string): Promise<Refutation> {
+  const mine = answerTo(fen, uci)
+  const over = mine
+    .catch(() => undefined)
+    .then(() => {
+      if (urgent === over) urgent = null
+    })
+  urgent = over
+  return mine
+}
+
+async function answerTo(fen: string, uci: string): Promise<Refutation> {
+  const ask: Search = (at, movetime) => sharedEngine().search(at, { movetime })
   const c = new Chess(fen)
   if (!playUci(c, uci) || c.isGameOver()) return readRefutation(fen, uci, [], null)
-  const r = await sharedEngine().search(c.fen(), { movetime: 500 })
-  const best = r.lines[0]
-  return readRefutation(fen, uci, best?.pv.length ? best.pv : r.bestmove ? [r.bestmove] : [], best?.score ?? null)
+  const at = c.fen()
+  const r = await ask(at, 400)
+  const line = r.lines[0]
+  const found = readRefutation(fen, uci, line?.pv.length ? line.pv : r.bestmove ? [r.bestmove] : [], line?.score ?? null)
+  if (r.stopped || !line || !found.reply || found.mates || found.reason || found.takes || (found.idea && !VAGUE.has(found.idea.key))) return found
+  const purpose = await purposeOf(at, uciOf(found.reply), line, ask, 100)
+  return purpose ? { ...found, idea: purpose } : found
 }

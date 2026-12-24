@@ -8,6 +8,7 @@ import { recordAttempt } from './puzzlesData'
 import { usePuzzle } from './usePuzzle'
 import { StatusBlock } from './PuzzleCoach'
 import { PuzzleTurnBar } from './TurnBar'
+import { useExplain } from './explain'
 import { PuzzleActions, PuzzleBoard } from './PuzzleBoard'
 import { forToday, isGoodAlternative, mistakePuzzles, type ScheduledMistake } from './mistakes'
 
@@ -44,6 +45,7 @@ export default function PuzzleMistakes() {
   const puzzle = useMemo(() => (list?.[i] ? { ...list[i] } : null), [list, i, key])
   const pz = usePuzzle(puzzle, {
     answerWrong: true,
+    whatIf: true,
     // the stored answer is one engine move; another one the review would call as good is right too
     acceptAlternative: (_fen, uci) => (puzzle ? isGoodAlternative(puzzle, uci) : Promise.resolve(false)),
     onDone: (solved) => {
@@ -57,6 +59,7 @@ export default function PuzzleMistakes() {
         .finally(() => setSettling(false))
     },
   })
+  const ex = useExplain(puzzle, pz, puzzle?.rating ?? 1200)
   const done = pz.status === 'solved' || pz.status === 'failed'
   const counts = useMemo(() => {
     const c = { due: 0, new: 0, upcoming: 0, mastered: 0 }
@@ -97,7 +100,7 @@ export default function PuzzleMistakes() {
   return (
     <BoardLayout
       board={puzzle ? <PuzzleBoard key={`${puzzle.id}-${key}`} pz={pz} /> : <Skeleton className="aspect-square w-full" />}
-      turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={last ? t('puzzles.more') : undefined} />}
+      turn={<PuzzleTurnBar pz={pz} onNext={onNext} nextLabel={last ? t('puzzles.more') : undefined} ex={ex} />}
       side={
         <Panel className="flex flex-col overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-line p-4">
@@ -129,7 +132,7 @@ export default function PuzzleMistakes() {
               </p>
             </div>
           )}
-          <StatusBlock pz={pz} />
+          <StatusBlock pz={pz} ex={ex} />
           {puzzle && (
             <p className="px-4 pb-3 text-ui text-fg-2">
               {t('puzzles.mistakeContext', { opponent: puzzle.opponent, san: puzzle.san, quality: t(`review.q.${puzzle.quality}`).toLocaleLowerCase(i18n.language) })}
@@ -140,6 +143,7 @@ export default function PuzzleMistakes() {
             onNext={onNext}
             nextLabel={last ? t('puzzles.more') : undefined}
             onRetry={() => setKey((k) => k + 1)}
+            ex={ex}
           >
             <button className="btn" onClick={() => puzzle && nav(`/review/${puzzle.gameId}?ply=${puzzle.ply}`)}>
               <ChartLineUp size={20} weight="bold" /> {t('puzzles.seeGame')}

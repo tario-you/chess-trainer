@@ -6,7 +6,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-mac/build/shots}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 bin="mac/build/check-bin"
-swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/progress.swift mac/check.swift -o "$bin" || exit 1
+# no question of a check reaches the real one
+export CHECK_CLAUDE="$PWD/mac/check-claude.sh"
+swiftc -O -swift-version 5 -D CHECK mac/main.swift mac/progress.swift mac/explain.swift mac/check.swift -o "$bin" || exit 1
 ready() { # name: an app of its own, as on a first launch
   local app="mac/build/Check-$1.app" id="com.tarioyou.openchess.check.$1"
   rm -rf "$app"; mkdir -p "$app/Contents/MacOS"
@@ -20,7 +22,7 @@ empty() { rm -rf ~/Library/WebKit/com.tarioyou.openchess.check."$1" ~/Library/Ca
 run() { "mac/build/Check-$1.app/Contents/MacOS/Check" "mac/$2.js" "$out"; }
 play() { ready play; run play check && run play check-restart; }
 keys() { ready keys; PART=puzzles run keys check-keys; }
-rest() { ready rest; PART=rest run rest check-keys; }
+rest() { ready rest; CHECK_CLAUDE="$PWD/mac/check-claude-out.sh" PART=rest run rest check-keys; }
 github() {
   ready github
   local at; at="repos/$(gh api user --jq .login)/chess-progress/git/refs/heads/check"

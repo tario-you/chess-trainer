@@ -192,7 +192,9 @@
       await send({ shot: 'train-asked' })
       await click('Show solution')
       await until('the whole solution', () => ['solved', 'failed'].includes(status()) && document.querySelectorAll('[data-testid=solution] li').length === 8, 15000)
-      await wait(900)
+      // a reason that comes late can take another line
+      await until('every reason', () => !/Checking/.test(document.querySelector('[data-testid=solution]').innerText), 15000)
+      await wait(300)
       await send({ shot: 'train-long' })
       if (offPage()) throw new Error(offPage())
       // asking for the answer is a miss: it costs points and the puzzle comes back
@@ -236,6 +238,55 @@
         await until('another one', () => find() && find()[0] !== p[0] && /to move/.test(text()), 8000)
       }
     })
+    await check('Rated: what if, explained, and the one before', async () => {
+      const path = '/puzzles/rated'
+      await go(path)
+      const p = await ready()
+      const start = placed()
+      await click('Show solution')
+      await until('the end', () => status() === 'failed', 8000)
+      await strike('Down')
+      await wait(300)
+      const end = placed()
+      const shown = () => document.querySelector('[data-testid=whatif]')
+      await strike('Up')
+      await strike('Right')
+      await wait(300)
+      await back(start, 'to the start')
+      // Explain, the moment the engine's answer is drawn: a press that early was once dropped
+      let after = null
+      new MutationObserver((_, o) => {
+        if (!shown() || !/(White|Black) (answers|is)|even|Checkmate|draw/.test(shown().innerText)) return
+        o.disconnect()
+        button('Explain').click()
+        after = true
+      }).observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true })
+      await miss(p[2].split(' ')[1])
+      await until('the engine', () => after, 6000)
+      await wait(400)
+      after = placed()
+      await until('the moves tried explained', () => /Now you ask/.test(document.querySelector('[data-testid=explanation]')?.innerText) && !document.querySelector('[data-testid=explanation]').dataset.busy, 9000)
+      if (placed() !== after) throw new Error('explaining moved the pieces')
+      if (offPage()) throw new Error(offPage())
+      await click('Back to the solution')
+      await wait(300)
+      if (shown() || document.querySelector('[data-testid=explanation]')) throw new Error('the move tried is still told')
+      await strike('Down')
+      await click('Next puzzle')
+      const q = await ready()
+      const fresh = placed()
+      const tries = (await rows('puzzleAttempts')).length
+      await click('Previous')
+      await until('the one before', () => placed() === end && button('Next puzzle'), 5000)
+      // tried again it is practice
+      await click('Retry')
+      await until('it from its start', () => status() === 'playing' && placed() === start, 4000)
+      await click('Show solution')
+      await until('its end', () => status() === 'failed' && placed() === end, 8000)
+      await click('Next puzzle')
+      await until('the one to solve', () => status() === 'playing' && placed() === fresh, 5000)
+      if (find()?.[0] !== q[0] || (await rows('puzzleAttempts')).length !== tries) throw new Error('looking back counted, or changed the puzzle')
+    })
     await check('Every chess word explained', async () => {
       await go('/puzzles/daily')
       location.hash = '#/puzzles'
@@ -264,8 +315,8 @@
       const here = placed()
       await miss(p[2].split(' ')[1])
       if (await answered(null)) {
-        if (!/ is wrong[\s\S]*−\d+\s+(White|Black) answers \S+ \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
-        if (!/ is wrong(.+ \d{3,4}−\d+)+(White|Black) answers/.test(turnBar().textContent)) throw new Error('the bar does not name the skills: ' + turnBar().textContent)
+        if (!/ is wrong[\s\S]*−\d+\s+([^\n]+\. )?(White|Black) answers \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        if (!/ is wrong(.+ \d{3,4}−\d+)+.*(White|Black) answers/.test(turnBar().textContent)) throw new Error('the bar does not name the skills: ' + turnBar().textContent)
         await send({ shot: 'focus-wrong' })
         bar('Try again').click()
         await back(here, 'Try again on the bar')
@@ -276,6 +327,13 @@
       if (!/\S+: .+\./.test(turnBar().innerText)) throw new Error('the bar gives no reason: ' + turnBar().innerText)
       await strike('Down')
       await send({ shot: 'focus-done' })
+      bar('Explain').click()
+      const card = await until('the explanation beside the board', () => document.querySelector('.explain-card [data-testid=explanation]:not([data-busy])') && document.querySelector('.explain-card'), 9000)
+      const c = card.getBoundingClientRect(), b = board().getBoundingClientRect()
+      if (c.left < b.right || c.right > innerWidth || c.bottom > innerHeight) throw new Error(`the explanation is at ${Math.round(c.left)} to ${Math.round(c.right)}, the board ends at ${Math.round(b.right)} of ${innerWidth}`)
+      await send({ shot: 'focus-explained' })
+      bar('Explain').click()
+      await wait(200)
       // the arrow keys work here too, the bar telling each move
       await walk(1)
       if (offPage()) throw new Error(offPage())
@@ -323,7 +381,8 @@
     group = 'rest'
     await check('Lesson', async () => {
       await go('/lessons/forks')
-      await until('the lesson', () => /knight/i.test(text()))
+      await until('the lesson', () => /knight/i.test(text()) && status() === 'playing')
+      await wait(400)
       await press('b5')
       await press('c7')
       await until('the reply', () => pieces().c7 && !button('Hint')?.disabled && placed(), 3000)
@@ -341,6 +400,31 @@
         await click('Try again')
         await back(here, 'Try again to take it back')
       }
+    })
+    await check('A lesson left halfway', async () => {
+      const at = () => document.querySelector('main').innerText.match(/Step (\d+) of/)?.[1]
+      await go('/lessons/hanging-pieces')
+      await wait(500)
+      const first = [placed(), at()]
+      if (button('Show solution')) await click('Show solution')
+      await until('the step done', () => button('Next') || button('Continue'), 8000)
+      await click(button('Next') ? 'Next' : 'Continue')
+      await until('the second step', () => placed() !== first[0] && at() !== first[1], 5000)
+      await wait(400)
+      const second = placed()
+      await go('/lessons/hanging-pieces')
+      await wait(600)
+      if (placed() !== second) throw new Error('the lesson starts over')
+    })
+    await check('Explain, signed out', async () => {
+      await go('/puzzles/rated')
+      await ready()
+      await click('Show solution')
+      await click('Explain')
+      await until('what to do', () => /Claude Code is signed out/.test(text()), 9000)
+      await click('Hide')
+      await click('Explain')
+      await until('a second try', () => /Claude Code is signed out/.test(text()), 9000)
     })
     await check('Lesson against the engine', async () => {
       await go('/lessons/kq-vs-k')

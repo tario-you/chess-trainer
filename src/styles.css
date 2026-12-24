@@ -435,6 +435,10 @@ h1[tabindex='-1']:focus,
   cursor: pointer;
   user-select: none;
 }
+/* a long label takes no room from its icon */
+.btn > svg {
+  flex-shrink: 0;
+}
 .btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 0 var(--panel-2);
@@ -731,6 +735,20 @@ cg-board square[class*='mark-'] {
   [data-focus] .board-layout:not([data-keep-side]) .bl-side {
     display: none;
   }
+}
+
+/* the explanation with both sidebars hidden: beside the board, over its edge on a narrow window */
+.explain-card {
+  position: fixed;
+  z-index: var(--z-nav);
+  top: var(--pad, 16px);
+  right: 12px;
+  width: max(240px, min(360px, calc((100vw - var(--bs)) / 2 - 24px)));
+  max-height: calc(100dvh - 2 * var(--pad, 16px));
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+  border-radius: 10px;
+  background: var(--color-panel);
 }
 
 /* a chess word that is explained while the pointer is on it (ui/Terms.tsx) */

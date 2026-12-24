@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowCounterClockwise, ArrowRight, Eye, Lightbulb } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, ArrowRight, ArrowUUpLeft, ChatText, Eye, Lightbulb } from '@phosphor-icons/react'
 import { PieceIcon } from '../../board/PieceIcon'
 import type { Side } from '../../chess/types'
-import { uciOf } from '../../chess/util'
+import { fenTurn, uciOf } from '../../chess/util'
 import { useSettings } from '../../settings'
-import { reasonText, refutationText, useTold } from './PuzzleCoach'
+import type { Explainer } from './explain'
+import { Explanation, reasonText, refutationText, slipText, useTold, whatIfText } from './PuzzleCoach'
 import { Signed } from './Signed'
 import type { PuzzleState } from './usePuzzle'
 import { useWhys } from './useWhys'
@@ -47,8 +48,8 @@ export function TurnBar({ color, tone = 'turn', title, sub, children }: { color:
 }
 
 /** The bar of a puzzle. With the sidebars hidden it also says why and holds the buttons the panel had. */
-export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points, skills }: { pz: PuzzleState; /** the panel stays when the sidebars go, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
-  const { t } = useTranslation()
+export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points, skills, ex }: { pz: PuzzleState; onPrev?: (() => void) | null; ex?: Explainer | null; /** the panel stays when the sidebars go, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
+  const { t, i18n } = useTranslation()
   const alone = useSettings((s) => s.focus) && !withPanel
   const { status, end, trial, solverColor: color } = pz
   // nothing on the board yet, so no side to name
@@ -71,7 +72,45 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points, skills
             : t('puzzles.failed')
       : undefined
   const btn = 'btn shrink-0 text-ui'
+  const icon = 'btn btn-icon shrink-0'
+  const prev = onPrev !== undefined && (
+    <button className={icon} onClick={onPrev ?? undefined} disabled={!onPrev} aria-label={t('puzzles.prev')} title={t('puzzles.prev')}>
+      <ArrowLeft size={20} weight="bold" />
+    </button>
+  )
+  const explain = ex && (
+    <button className={icon} onClick={ex.toggle} aria-pressed={ex.open} aria-label={t('puzzles.explain')} title={t('puzzles.explain')}>
+      <ChatText size={20} weight="bold" />
+    </button>
+  )
+  // beside the board, where the panel was: the bar has one line
+  const card = alone && over && ex?.open && (
+    <div className="explain-card">
+      <Explanation ex={ex} />
+    </div>
+  )
+  // a move tried out: whose turn it is there, in that side's colour, with what the engine made of the last one
+  if (pz.branch) {
+    const { answer, busy } = pz.branch
+    const said = [answer && slipText(answer, t, i18n.language)?.replace(/\.$/, ''), answer?.reply && t(answer.reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: answer.reply.san }), whatIfText(pz, t, i18n.language)].filter(Boolean).join('. ')
+    return (
+      <>
+        <TurnBar color={fenTurn(pz.fen)} sub={alone ? (busy ? t('puzzles.answering') : said) : undefined}>
+          {alone && (
+            <>
+              {explain}
+              <button className={btn} onClick={() => pz.toLine()}>
+                <ArrowUUpLeft size={18} weight="bold" /> {t('puzzles.backToSolution')}
+              </button>
+            </>
+          )}
+        </TurnBar>
+        {card}
+      </>
+    )
+  }
   return (
+    <>
     <TurnBar
       color={color}
       tone={tone}
@@ -102,17 +141,22 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points, skills
     >
       {alone &&
         (over ? (
-          onNext && (
-            <button className={btn} onClick={onNext}>
-              {nextLabel ?? t('puzzles.next')} <ArrowRight size={18} weight="bold" />
-            </button>
-          )
+          <>
+            {prev}
+            {explain}
+            {onNext && (
+              <button className={btn} onClick={onNext}>
+                {nextLabel ?? t('puzzles.next')} <ArrowRight size={18} weight="bold" />
+              </button>
+            )}
+          </>
         ) : status === 'refuted' ? (
           <button className={btn} onClick={pz.tryAgain}>
             <ArrowCounterClockwise size={18} weight="bold" /> {t('puzzles.tryAgain')}
           </button>
         ) : (
           <>
+            {prev}
             <button className="btn btn-icon shrink-0" onClick={pz.hint} disabled={status !== 'playing'} aria-label={t('puzzles.hint')} title={t('puzzles.hint')}>
               <Lightbulb size={20} weight="bold" />
             </button>
@@ -122,6 +166,8 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, nextLabel, points, skills
           </>
         ))}
     </TurnBar>
+    {card}
+    </>
   )
 }
 
@@ -131,7 +177,7 @@ function Answer({ pz }: { pz: PuzzleState }) {
   const { answer } = pz
   if (!answer) return <>{t('puzzles.answering')}</>
   const { reply } = answer
-  return <>{[reply && t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), refutationText(answer, t, i18n.language)].filter(Boolean).join('. ') || t('puzzles.incorrect')}</>
+  return <>{[slipText(answer, t, i18n.language)?.replace(/\.$/, ''), reply && t(reply.color === 'w' ? 'puzzles.answerWhite' : 'puzzles.answerBlack', { san: reply.san }), refutationText(answer, t, i18n.language)].filter(Boolean).join('. ') || t('puzzles.incorrect')}</>
 }
 
 /** Why the solver's move on the board is right: the last one at the end, any of them with the arrow keys. */

@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { playUci } from '../../chess/util'
 import { bestmoveOf, lineCollector } from '../../engine/info'
-import { readBest, readRefutation, spoils, whyOpening, whyRight } from './why'
+import { findWhy, readRefutation, spoils, whyOpening, whyRight } from './why'
+import { readPlan, readStopped, readThreat } from './purpose'
 
 /** The app's own Stockfish, run by node. */
 function stockfish() {
@@ -67,16 +68,29 @@ describe('a move with mate to follow', () => {
 describe('a move the board says nothing about', () => {
   const line = (pv: string, cp: number, multipv = 1) => ({ multipv, depth: 20, score: { cp }, pv: pv.split(' ') })
 
-  it('is told by what the next best move costs', () => {
-    const fen = '8/8/7P/5P1p/2p4k/P7/1PK5/r1B5 w - - 0 56'
-    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 600), line('c2c3 a1c1', 0, 2)])).toEqual({ key: 'onlyWinsEven', other: 'Kc3' })
-    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 600), line('c2c3 a1c1', -300, 2)])).toEqual({ key: 'onlyWinsWorse', other: 'Kc3' })
-    expect(readBest(fen, 'f5f6', [line('f5f6 a1c1', 0), line('c2c3 a1c1', -300, 2)])).toEqual({ key: 'onlyHolds', other: 'Kc3' })
+  it('is told by what was coming: a mate, a capture, a queen', () => {
+    // the pawn on h5 walks away from the king that was about to take it
+    const walks = '8/8/6K1/7p/5k2/7P/8/8 b - - 1 41'
+    expect(readStopped(walks, 'h5h4', { cp: -500 }, line('g6h5', 300))).toEqual({ key: 'saves', piece: { piece: 'p', square: 'h5' }, threat: 'Kxh5' })
+    // the king steps up to its pawn
+    expect(readStopped('8/8/8/3k4/8/2p5/2K5/8 b - - 0 1', 'd5c4', { cp: -400 }, line('c2c3', 0))).toEqual({ key: 'guards', piece: { piece: 'p', square: 'c3' }, threat: 'Kxc3' })
+    expect(readStopped('6k1/5ppp/8/8/8/8/r4PPP/6K1 w - - 0 1', 'h2h3', { cp: -400 }, { ...line('a2a1', 0), score: { mate: -1 } })).toEqual({ key: 'stopsMate', threat: 'Ra1#' })
+    // nothing was coming that the move changes
+    expect(readStopped(walks, 'h5h4', { cp: 300 }, line('g6h5', 300))).toBeNull()
   })
 
-  it('is told by its only alternative being none, or by what an opening move is for', () => {
-    expect(readBest('7k/8/8/8/8/8/5q2/7K w - - 0 1', 'h1h1', []).key).toBe('strongest')
-    expect(readBest('k7/8/8/8/8/8/1r6/K7 w - - 0 1', 'a1b2', []).key).toBe('onlyLegal')
+  it('is told by what it wants next, or by where the line leads', () => {
+    expect(readThreat('8/8/5K2/8/5k1p/7P/8/8 b - - 1 42', 'f4g3', { cp: -500 }, line('g3h3', -700))).toEqual({ key: 'threatens', next: 'Kxh3', piece: { piece: 'p', square: 'h3' } })
+    expect(readThreat('5k2/2PK4/8/8/3N4/8/8/2r5 w - - 5 94', 'd4c6', { cp: 500 }, line('c7c8q', 1200))).toEqual({ key: 'threatensQueen', next: 'c8=Q+' })
+    expect(readPlan('4k3/4P3/8/3K4/6p1/8/8/8 b - - 1 62', 'g4g3 d5e6 g3g2 e6d6 g2g1q d6c6'.split(' '))).toEqual({ key: 'planQueen', moves: 'g3, g2, g1=Q' })
+    // a trade is no plan
+    expect(readPlan('4k3/3r4/8/8/8/8/3R4/3RK3 w - - 0 1', 'd2d7 e8d7'.split(' '))).toBeNull()
+  })
+
+  it('is told by its only alternative being none, or by what an opening move is for', async () => {
+    const none = async () => ({ bestmove: null, lines: [], depth: 0 })
+    expect((await findWhy('7k/8/8/8/8/8/5q2/7K w - - 0 1', 'h1h1', none))?.key).toBe('strongest')
+    expect((await findWhy('k7/8/8/8/8/8/1r6/K7 w - - 0 1', 'a1b2', none))?.key).toBe('onlyLegal')
     expect(whyOpening('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'g1f3')).toEqual({ key: 'develops', piece: { piece: 'n', square: 'f3' } })
     expect(whyOpening('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4')).toEqual({ key: 'centre' })
     expect(whyOpening('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1', 'e1g1')).toEqual({ key: 'castles' })
@@ -136,7 +150,14 @@ describe('the puzzles in the app', () => {
     if (process.env.SHOW) console.log(n, Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${((100 * v) / n).toFixed(1)}%`).join(', '))
     expect(vague.length / n).toBeLessThan(0.1)
     const engine = stockfish()
-    for (const [fen, uci] of vague) expect(readBest(fen, uci, (await engine.best(fen, 600)).lines).key, `${fen} ${uci}`).not.toBe('strongest')
+    const left: string[] = []
+    for (const [fen, uci] of vague) {
+      const why = await findWhy(fen, uci, engine.best)
+      if (why?.key === 'strongest') left.push(`${fen} ${uci}`)
+    }
     engine.quit()
+    if (process.env.SHOW) console.log(`${vague.length} asked of the engine, ${left.length} left`, left)
+    // a king that only waits, now and then
+    expect(left.length / n).toBeLessThan(0.01)
   }, 60_000)
 })

@@ -60,8 +60,14 @@ export default function LessonPlayer() {
   const lang = useSettings((s) => s.lang)
   const idx = LESSONS.findIndex((l) => l.id === id)
   const lesson = LESSONS[idx]
-  const [stepIdx, setStepIdx] = useState(0)
+  // a lesson left halfway goes on where it was left
+  const place = `oc-lesson:${id}`
+  const [stepIdx, setStepIdx] = useState(() => Math.min(Number(localStorage.getItem(place)) || 0, (lesson?.steps.length ?? 1) - 1))
   const [finished, setFinished] = useState(false)
+  useEffect(() => {
+    if (finished || !stepIdx) localStorage.removeItem(place)
+    else localStorage.setItem(place, String(stepIdx))
+  }, [place, stepIdx, finished])
   const step: LessonStep | undefined = lesson?.steps[stepIdx]
   const [attempt, setAttempt] = useState(0)
   /** bumped with each try, so an engine reply still on its way is dropped */
