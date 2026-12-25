@@ -2,11 +2,9 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, terms, meaning, skills, turnBar, leftOut, rows, bank, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
+  const { send, log, wait, until, text, errors, terms, meaning, skills, turnBar, leftOut, rows, bank, find, load, board, black, squareOf, trace, press, pieces, key, marked, strike, status, coach, answered, reasons, count: released } = window.checkTools
   const used = new Set()
   let misses = 0, flashes = 0
-  /** which puzzle is on the board, by what is on it */
-  const find = () => bank.get(key(pieces(), black()))
   const button = (t) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim().startsWith(t))
   const label = (th) => ({ hangingPiece: 'Hanging piece', mateIn1: 'Mate in 1', mateIn2: 'Mate in 2', mateIn3: 'Mate in 3' })[th] ?? th.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase()).replace(/^./, (c) => c.toUpperCase())
 
