@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, bank, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar, terms, meaning, skills } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, find, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar, terms, meaning, skills } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -61,7 +61,6 @@
     await strike('Down')
     await back(here, 'Down to go to the end')
   }
-  const find = () => bank.get(key(pieces(), black()))
   const ready = () => until('a puzzle', () => /to move/.test(text()) && board() && find(), 12000)
   const move = async (uci) => {
     await press(uci.slice(0, 2))

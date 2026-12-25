@@ -32,12 +32,16 @@ window.checkTools = (() => {
       }
     })
   const bank = new Map()
+  /** a position that is in two puzzles, with each of them */
+  const twins = new Map()
   const load = async () => {
     const idx = await (await fetch('data/puzzles/index.json')).json()
     await Promise.all(Object.keys(idx.buckets).map(async (b) => (await (await fetch(`data/puzzles/r${b}.json`)).json()).forEach((p) => {
       const k = key(afterSetup(p), p[1].includes(' w '))
-      // a few positions are in two puzzles: the longer line covers both
-      if ((bank.get(k)?.[2].length ?? 0) < p[2].length) bank.set(k, p)
+      const had = bank.get(k)
+      if (had) twins.set(k, [...(twins.get(k) ?? [had]), p])
+      // a few positions are in two puzzles: the longer line covers both where one is the start of the other
+      if ((had?.[2].length ?? 0) < p[2].length) bank.set(k, p)
     })))
   }
   const board = () => document.querySelector('cg-board')
@@ -111,6 +115,21 @@ window.checkTools = (() => {
     return at
   }
   const key = (at, blackToMove) => (blackToMove ? 'b ' : 'w ') + Object.keys(at).sort().map((k) => k + at[k][0] + at[k][1]).join('')
+  /**
+   * Which puzzle is on the board, by what is on it. Two puzzles with one position can part ways at the other side's
+   * reply (22Dl4 and 0ykfH): there the trainer's own word on the one it gave decides, and until it has said, nothing does.
+   */
+  const find = () => {
+    const k = key(pieces(), black())
+    const all = twins.get(k)
+    if (!all || !location.hash.startsWith('#/train')) return bank.get(k)
+    try {
+      const id = JSON.parse(localStorage.getItem('oc-puzzle:train')).pick.puzzle.id
+      return all.find((p) => p[0] === id)
+    } catch {
+      // not kept yet: asked again
+    }
+  }
   /** the marks on the board: chessground hides the squares it no longer needs rather than remove them */
   const marked = (cls) => [...(board() ?? document.createElement("i")).querySelectorAll('square.' + cls)].filter((el) => el.style.display !== 'none')
   /** the panel that says how a puzzle stands */
@@ -226,5 +245,5 @@ window.checkTools = (() => {
     }
     before = now
   }, 150)
-  return { terms, meaning, skills, turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
+  return { terms, meaning, skills, turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, find, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
 })()
