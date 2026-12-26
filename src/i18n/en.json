@@ -20,6 +20,8 @@
     "showPanel": "Show panel"
   },
   "common": {
+    "yes": "Yes",
+    "no": "No",
     "white": "White",
     "black": "Black",
     "random": "Random",
@@ -419,6 +421,7 @@
     "answerWhite": "White answers {{san}}",
     "answerBlack": "Black answers {{san}}",
     "tryAgain": "Try again",
+    "slip": "Did your mouse slip?",
     "won": "Won",
     "gave": "Gave up",
     "prev": "Previous",

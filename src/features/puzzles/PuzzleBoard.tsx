@@ -6,7 +6,7 @@ import { Board, type BoardProps } from '../../board/Board'
 import { uciArrow } from '../../board/shapes'
 import { fenTurn, uciLineToSan } from '../../chess/util'
 import { MoveNav } from '../analysis/MoveNav'
-import { TurnFlash } from './TurnBar'
+import { SlipButtons, TurnFlash } from './TurnBar'
 import { useWide } from '../play/game/useWide'
 import type { Explainer } from './explain'
 import { solverColor, type Puzzle } from './puzzlesData'
@@ -194,7 +194,7 @@ export function PuzzleActions({
       <ArrowLeft size={20} weight="bold" /> {t('puzzles.prev')}
     </button>
   )
-  useEnter(done ? onNext : pz.status === 'refuted' ? pz.tryAgain : undefined)
+  useEnter(done ? onNext : pz.status === 'refuted' || pz.status === 'slip' ? pz.tryAgain : undefined)
   return (
     // at hand under a solution longer than the panel, which scrolls behind
     <div className="sticky bottom-0 z-1 shrink-0 bg-panel">
@@ -214,6 +214,7 @@ export function PuzzleActions({
         ) : (
           <>
             <TryAgain pz={pz} />
+            {pz.status === 'slip' && <SlipButtons pz={pz} className="btn btn-lg" />}
             <HintButton onClick={pz.hint} disabled={pz.status !== 'playing' && pz.status !== 'refuted'} />
             <SolutionButton pz={pz} />
             {prev}

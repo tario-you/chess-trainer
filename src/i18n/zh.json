@@ -20,6 +20,8 @@
     "showPanel": "显示右侧栏"
   },
   "common": {
+    "yes": "是",
+    "no": "不是",
     "white": "白方",
     "black": "黑方",
     "random": "随机",
@@ -419,6 +421,7 @@
     "answerWhite": "白方应以 {{san}}",
     "answerBlack": "黑方应以 {{san}}",
     "tryAgain": "再试一次",
+    "slip": "手滑了吗？",
     "won": "赢得",
     "gave": "付出",
     "prev": "上一题",

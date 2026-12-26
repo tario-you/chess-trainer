@@ -109,6 +109,7 @@ function Rated({ slot, daily, theme }: { slot: string; daily: boolean; theme?: s
   })
   const pz = usePuzzle(shown, {
     answerWrong: true,
+    askSlip: true,
     whatIf: true,
     from: past ? past.from : from,
     onDone: async (solved) => {

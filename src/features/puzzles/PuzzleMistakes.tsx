@@ -46,6 +46,7 @@ export default function PuzzleMistakes() {
   const puzzle = useMemo(() => (list?.[i] ? { ...list[i] } : null), [list, i, key])
   const pz = usePuzzle(puzzle, {
     answerWrong: true,
+    askSlip: true,
     whatIf: true,
     // the stored answer is one engine move; another one the review would call as good is right too
     acceptAlternative: (_fen, uci) => (puzzle ? isGoodAlternative(puzzle, uci) : Promise.resolve(false)),

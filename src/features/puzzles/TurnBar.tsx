@@ -46,6 +46,21 @@ export function TurnBar({ color, tone = 'turn', title, sub, children }: { color:
   )
 }
 
+/** The two answers to "Did your mouse slip?": yes takes the move back as if it was never made. */
+export function SlipButtons({ pz, className }: { pz: PuzzleState; className: string }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <button className={`${className} btn-primary`} onClick={pz.tryAgain}>
+        {t('common.yes')}
+      </button>
+      <button className={className} onClick={pz.meant}>
+        {t('common.no')}
+      </button>
+    </>
+  )
+}
+
 /** The bar of a puzzle. With the panel hidden it also says why and holds the buttons the panel had. */
 export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points, skills, ex }: { pz: PuzzleState; onPrev?: (() => void) | null; ex?: Explainer | null; /** the panel cannot be hidden, and keeps its words and buttons */ withPanel?: boolean; onNext?: () => void; nextLabel?: ReactNode; /** what the puzzle did to the rating */ points?: number | null; /** what it tested, once that may be told */ skills?: { name: string; rating: number; moved: number | null }[] }) {
   const { t, i18n } = useTranslation()
@@ -69,7 +84,9 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points
           : end === 'shown'
             ? t('puzzles.theSolution')
             : t('puzzles.failed')
-      : undefined
+      : status === 'slip'
+        ? t('puzzles.slip')
+        : undefined
   const btn = 'btn shrink-0 text-ui'
   const icon = 'btn btn-icon shrink-0'
   const prev = onPrev !== undefined && (
@@ -149,6 +166,8 @@ export function PuzzleTurnBar({ pz, withPanel, onNext, onPrev, nextLabel, points
               </button>
             )}
           </>
+        ) : status === 'slip' ? (
+          <SlipButtons pz={pz} className={btn} />
         ) : status === 'refuted' ? (
           <button className={btn} onClick={pz.tryAgain}>
             <ArrowCounterClockwise size={18} weight="bold" /> {t('puzzles.tryAgain')}

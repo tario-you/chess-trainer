@@ -16,6 +16,8 @@
     "skip": "İçeriğe geç"
   },
   "common": {
+    "yes": "Evet",
+    "no": "Hayır",
     "white": "Beyaz",
     "black": "Siyah",
     "random": "Rastgele",
@@ -415,6 +417,7 @@
     "answerWhite": "Beyazın cevabı {{san}}",
     "answerBlack": "Siyahın cevabı {{san}}",
     "tryAgain": "Tekrar dene",
+    "slip": "Fare mi kaydı?",
     "won": "Kazanılan",
     "gave": "Verilen",
     "prev": "Önceki",

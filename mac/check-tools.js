@@ -135,9 +135,13 @@ window.checkTools = (() => {
   /** the panel that says how a puzzle stands */
   const coach = () => document.querySelector('[data-testid=coach]')
   const status = () => coach()?.dataset.status
+  /** the answers to "Did your mouse slip?", asked when a move lands one square off: on the panel, or on the bar without it */
+  const slip = (word) => [...document.querySelectorAll('main button')].find((b) => b.innerText.trim() === word && b.getClientRects().length)
+  /** a wrong move of a check is meant, wherever it lands */
+  const meant = () => status() === 'slip' && slip('No')?.click()
   /** the opponent's answer to the wrong move just made, once it is on the board: what the panel says, checked against the board */
   const answered = async (from) => {
-    await until('the answer to a wrong move', () => ['refuted', 'solved'].includes(status()), 12000)
+    await until('the answer to a wrong move', () => (meant(), ['refuted', 'solved'].includes(status())), 12000)
     if (status() === 'solved') return null
     await drawn()
     const said = document.querySelector('[data-testid=answer]').innerText.replace(/\n+/g, ' ')
@@ -245,5 +249,5 @@ window.checkTools = (() => {
     }
     before = now
   }, 150)
-  return { terms, meaning, skills, turnBar, offPage, leftOut, marked, coach, status, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, find, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
+  return { terms, meaning, skills, turnBar, offPage, leftOut, marked, coach, status, slip, meant, answered, reasons, arrows, draw, send, log, wait, until, text, errors, rows, bank, find, load, board, black, squareOf, at, trace, press, pressAt, pieces, key, strike, count: () => released }
 })()

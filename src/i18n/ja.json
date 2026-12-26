@@ -16,6 +16,8 @@
     "skip": "本文へスキップ"
   },
   "common": {
+    "yes": "はい",
+    "no": "いいえ",
     "white": "白",
     "black": "黒",
     "random": "ランダム",
@@ -415,6 +417,7 @@
     "answerWhite": "白の応手は{{san}}",
     "answerBlack": "黒の応手は{{san}}",
     "tryAgain": "もう一度",
+    "slip": "マウスが滑りましたか？",
     "won": "得た駒",
     "gave": "渡した駒",
     "prev": "前へ",

@@ -16,6 +16,8 @@
     "skip": "Przejdź do treści"
   },
   "common": {
+    "yes": "Tak",
+    "no": "Nie",
     "white": "Białe",
     "black": "Czarne",
     "random": "Losowo",
@@ -415,6 +417,7 @@
     "answerWhite": "Białe odpowiadają {{san}}",
     "answerBlack": "Czarne odpowiadają {{san}}",
     "tryAgain": "Spróbuj ponownie",
+    "slip": "Mysz się omsknęła?",
     "won": "Zyskane",
     "gave": "Oddane",
     "prev": "Poprzednie",

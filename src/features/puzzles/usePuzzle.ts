@@ -5,12 +5,16 @@ import { START_FEN, fenTurn, parseUci, playUci, uciOf } from '../../chess/util'
 import { play, playMoveSound } from '../../chess/sounds'
 import { useSettings } from '../../settings'
 import { pickPromotion } from './promotion'
+import { isSlip } from './slip'
 import { solverColor as setupSolver } from './puzzlesData'
 import { refute, type Refutation } from './why'
 import type { Progress } from './kept'
 
-/** 'wrong': a wrong move is on the board and its answer is being found; 'refuted': the answer is on the board too. */
-export type PuzzleStatus = 'loading' | 'playing' | 'correct' | 'wrong' | 'refuted' | 'checking' | 'solved' | 'failed'
+/**
+ * 'slip': a move one square off is on the board, and the solver is asked whether the mouse slipped;
+ * 'wrong': a wrong move is on the board and its answer is being found; 'refuted': the answer is on the board too.
+ */
+export type PuzzleStatus = 'loading' | 'playing' | 'correct' | 'slip' | 'wrong' | 'refuted' | 'checking' | 'solved' | 'failed'
 
 /** How a line ended: at the first try, found after a miss or a hint, or its solution shown. */
 export type PuzzleEnd = 'solved' | 'found' | 'shown' | 'missed'
@@ -60,6 +64,8 @@ export interface PuzzleOptions {
   keys?: boolean
   /** a wrong move stays, and the opponent's best answer to it is played out; without it the move snaps back */
   answerWrong?: boolean
+  /** a move one square off the right one counts as wrong only once the solver says it was meant */
+  askSlip?: boolean
   /** where the puzzle was left: it goes on from there */
   from?: Progress | null
   /** once the line is over any position takes a move, and the engine answers it */
@@ -138,6 +144,8 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   const timers = useRef<number[]>([])
   /** bumped to drop an engine's check or answer still on its way */
   const checkId = useRef(0)
+  /** counts the move asked about as wrong */
+  const meantIt = useRef(() => {})
   const setup = opts.setupMove !== false
 
   const later = (fn: () => void, ms: number) => {
@@ -296,10 +304,20 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
         }, SNAP_BACK_DELAY)
       }
 
+      /** wrong, unless the mouse slipped */
+      const doubt = () => {
+        if (!optsRef.current.askSlip || !isSlip(uci, expected)) return reject()
+        playMoveSound(m)
+        setHighlights(undefined)
+        setTrial({ steps: [stepOf(m)], after })
+        setStatus('slip')
+        meantIt.current = reject
+      }
+
       const mates = optsRef.current.mateCounts !== false && board.isCheckmate()
       if (uci === expected || (isLast && (mates || !!puzzle.also?.includes(uci)))) return accept()
       const alt = optsRef.current.acceptAlternative
-      if (!isLast || !alt) return reject()
+      if (!isLast || !alt) return doubt()
       // show the move while it is checked; the board stays locked until the answer
       const id = ++checkId.current
       setTrial({ steps: [stepOf(m)], after })
@@ -309,7 +327,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
         .then((good) => {
           if (id !== checkId.current) return
           if (good) accept()
-          else reject()
+          else doubt()
         })
     },
     [puzzle, status, failed, finish, miss],
@@ -326,9 +344,9 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     if (!failed) miss()
   }, [puzzle, status, failed, miss])
 
-  /** Takes a wrong move back, its answer with it. */
+  /** Takes a wrong move back, its answer with it; one the mouse made leaves no trace. */
   const tryAgain = useCallback(() => {
-    if (status !== 'refuted' && !(status === 'wrong' && optsRef.current.answerWrong)) return
+    if (status !== 'refuted' && status !== 'slip' && !(status === 'wrong' && optsRef.current.answerWrong)) return
     clearTimers()
     checkId.current++
     setTrial(null)
@@ -336,6 +354,13 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
     setView(null)
     setHighlights(undefined)
     setStatus('playing')
+  }, [status])
+
+  /** The mouse did not slip: the move is wrong. */
+  const meant = useCallback(() => {
+    if (status !== 'slip') return
+    setView(null)
+    meantIt.current()
   }, [status])
 
   /** Plays out the rest of the solution move by move; an arrow key takes over from it. */
@@ -445,7 +470,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   }
 
   const free = over && !!opts.whatIf
-  const actions = { solverColor, onMove: free ? tryOut : onMove, hint, showSolution, goto, tryAgain, toLine }
+  const actions = { solverColor, onMove: free ? tryOut : onMove, hint, showSolution, goto, tryAgain, meant, toLine }
   if (!puzzle || owner !== puzzle)
     return {
       fen: puzzle?.fen ?? '8/8/8/8/8/8/8/8 w - - 0 1',
@@ -474,7 +499,7 @@ export function usePuzzle(puzzle: PuzzleLine | null, opts: PuzzleOptions = {}) {
   const atLive = onTrial || ply === last
   // a verdict on the move that led here: the wrong move, or the right one of the solver's
   const tried = branch ? null : (trial?.steps[0] ?? null)
-  const wrong = !!tried && status !== 'checking' && shown === tried
+  const wrong = !!tried && status !== 'checking' && status !== 'slip' && shown === tried
   const mine = !!shown.move && shown.move.color === solverColor && ply > base.current && !(branch && ply > branch.after)
   // the cross stays on the wrong piece under the answer, unless the answer took it
   const stands = !!tried && onTrial && status === 'refuted' && shown.last?.[1] !== tried.last?.[1] && !shown.move?.isEnPassant()

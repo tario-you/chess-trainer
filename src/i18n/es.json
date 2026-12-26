@@ -16,6 +16,8 @@
     "skip": "Saltar al contenido"
   },
   "common": {
+    "yes": "Sí",
+    "no": "No",
     "white": "Blancas",
     "black": "Negras",
     "random": "Al azar",
@@ -415,6 +417,7 @@
     "answerWhite": "Las blancas responden {{san}}",
     "answerBlack": "Las negras responden {{san}}",
     "tryAgain": "Inténtalo de nuevo",
+    "slip": "¿Se te fue el ratón?",
     "won": "Ganado",
     "gave": "Entregado",
     "prev": "Anterior",

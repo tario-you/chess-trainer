@@ -16,6 +16,8 @@
     "skip": "Aller au contenu"
   },
   "common": {
+    "yes": "Oui",
+    "no": "Non",
     "white": "Blancs",
     "black": "Noirs",
     "random": "Au hasard",
@@ -415,6 +417,7 @@
     "answerWhite": "Les Blancs répondent {{san}}",
     "answerBlack": "Les Noirs répondent {{san}}",
     "tryAgain": "Réessayer",
+    "slip": "La souris a glissé ?",
     "won": "Gagné",
     "gave": "Donné",
     "prev": "Précédent",

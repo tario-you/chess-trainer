@@ -16,6 +16,8 @@
     "skip": "Vai al contenuto"
   },
   "common": {
+    "yes": "Sì",
+    "no": "No",
     "white": "Bianco",
     "black": "Nero",
     "random": "Casuale",
@@ -415,6 +417,7 @@
     "answerWhite": "Il Bianco risponde {{san}}",
     "answerBlack": "Il Nero risponde {{san}}",
     "tryAgain": "Riprova",
+    "slip": "Ti è scappato il mouse?",
     "won": "Guadagnato",
     "gave": "Ceduto",
     "prev": "Precedente",

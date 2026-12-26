@@ -104,6 +104,7 @@ export function PuzzleCoach({ pz, idle, doneTitle, ex }: { pz: PuzzleState; /** 
         <span className="text-lg font-bold">{t('puzzles.checking')}</span>
       </div>
     )
+  else if (status === 'slip') notice = <h2 className="text-xl font-extrabold">{t('puzzles.slip')}</h2>
   else if (wrong && tried) {
     const reply = answer?.reply
     const text = answer ? refutationText(answer, t, lang) : null

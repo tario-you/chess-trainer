@@ -2,7 +2,7 @@
 (async () => {
   if (window.__checking) return
   window.__checking = true
-  const { send, log, wait, until, text, errors, rows, find, load, board, press, pressAt, pieces, key, black, strike, status, answered, arrows, draw, marked, offPage, turnBar, terms, meaning, skills } = window.checkTools
+  const { send, log, wait, until, text, errors, rows, find, load, board, press, pressAt, pieces, key, black, strike, status, slip, meant, answered, arrows, draw, marked, offPage, turnBar, terms, meaning, skills } = window.checkTools
   /** what stands on the board, chess or a variant */
   const placed = () => {
     const v = document.querySelector('.vboard')
@@ -82,7 +82,8 @@
   const miss = async (answer) => {
     const found = await other(answer)
     if (!found) throw new Error('no wrong move to make')
-    return press(found[1])
+    await press(found[1])
+    meant()
   }
   /** a puzzle where a wrong move can be made: past the ones that leave no choice */
   const choice = async () => {
@@ -409,6 +410,62 @@
       await press('Hide menu', '+')
       await press('Show panel', '+panel')
       await press('Show menu', 'menu+panel', 'side-both')
+    })
+    await check('A slip of the mouse', async () => {
+      // Qf1+ mates in two more; e1 and g1 touch f1, d2 does not
+      const puzzle = { id: '0C5wP', fen: 'r4r1k/1pp1n1p1/p2p1q1p/3QpN2/1P2P3/P1P3R1/5PPP/R5K1 w - - 5 22', moves: 'f5e7 f6f2 g1h1 f2f1 a1f1 f8f1'.split(' '), rating: 1014, themes: ['backRankMate', 'mateIn3', 'sacrifice'] }
+      const tries = async () => (await rows('puzzleAttempts')).filter((a) => a.puzzleId === puzzle.id)
+      const asked = () => status() === 'slip' && /Did your mouse slip\?/.test(turnBar().innerText) && slip('Yes') && slip('No')
+      const mine = (what) => until(what, () => status() === 'playing', 4000)
+      location.hash = '#/'
+      await until('home', () => /What are we training/.test(text()))
+      localStorage.setItem('oc-puzzle:train', JSON.stringify({ pick: { puzzle, motif: 'backRankMate', why: 'weak', chance: 0.75 }, result: null, progress: { played: 3, misses: 0, failed: false, end: null } }))
+      await go('/train')
+      await mine('the puzzle')
+      await strike('Z')
+      await wait(1300)
+      const here = placed()
+      // the hand slips: the question on the bar, and yes undoes the move for nothing
+      for (const [to, yes] of [['e1', () => slip('Yes').click()], ['g1', () => strike('Enter')]]) {
+        await move('f2' + to)
+        await until('the question after ' + to, asked, 1500)
+        if (marked('wrong').length || document.querySelector('main [data-verdict=wrong]')) throw new Error('marked wrong before it is known')
+        await wait(300)
+        for (const b of [slip('Yes'), slip('No')]) if (b.scrollWidth > b.clientWidth + 1) throw new Error(b.innerText + ' is cut off')
+        const said = turnBar().querySelector('.truncate')
+        if (said.scrollWidth > said.clientWidth) throw new Error('the question is cut off')
+        await send({ shot: 'slip-' + to })
+        await yes()
+        await back(here, 'the board before ' + to)
+        if (status() !== 'playing' || (await tries()).length) throw new Error('a slip was counted')
+      }
+      await move('f2f1')
+      await until('the rook to take', () => status() === 'playing' && placed() !== here, 4000)
+      await move('f8f1')
+      await until('the verdict', () => status() === 'solved', 4000)
+      const [done, more] = await until('the try kept', async () => ((await tries()).length ? tries() : null), 4000)
+      if (more || !done.solved) throw new Error('solved after a slip is not a first try')
+      // meant: wrong like any other. The panel asks too when it is there
+      await strike('Z')
+      await click('Retry')
+      await mine('it from its start')
+      await move('f6f2')
+      await until('the king to step aside', () => status() === 'playing' && placed() === here, 4000)
+      await move('f2e1')
+      await until('the question again', asked, 1500)
+      await wait(300)
+      await send({ shot: 'slip-panel' })
+      slip('No').click()
+      if (!(await answered(null))) throw new Error('a move that was meant is not wrong')
+      await click('Try again')
+      await back(here, 'the board before it')
+      // two squares off is no slip
+      await move('f2d2')
+      if (status() !== 'wrong' && status() !== 'refuted') throw new Error('two squares off reads as ' + status())
+      await answered(null)
+      await click('Show solution')
+      await until('the end', () => status() === 'failed', 4000)
+      await click('Next puzzle')
     })
     await check('Both sidebars hidden', async () => {
       await go('/train')

@@ -138,6 +138,7 @@ export default function Train() {
   const shown = past?.puzzle ?? puzzle
   const pz = usePuzzle(shown, {
     answerWrong: true,
+    askSlip: true,
     whatIf: true,
     onMiss: () => !past && record(false),
     onDone: (solved) => !past && record(solved),
