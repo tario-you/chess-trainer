@@ -95,11 +95,11 @@ test('the repertoire trainer cannot be opened without lines and says what to do'
   await expect(page.getByText(/No lines for this side yet/)).toBeVisible()
   await expect(page.getByText('Nothing due today')).toHaveCount(0)
   await page.getByRole('link', { name: 'Open the explorer' }).click()
-  await expect(page).toHaveURL(/#\/openings$/)
+  await expect(page).toHaveURL(/#\/openings\?tab=explorer$/)
 })
 
 test('the openings explorer steps through its line with the keyboard and a full move bar', async ({ page }) => {
-  await page.goto('/#/openings')
+  await page.goto('/#/openings?tab=explorer')
   await expect(page.locator('cg-board')).toBeVisible()
   const save = page.getByRole('button', { name: 'Save line' })
   // saving needs a move on the board
@@ -121,6 +121,53 @@ test('the openings explorer steps through its line with the keyboard and a full 
   await expect(page.getByTitle('Previous', { exact: true })).toBeVisible()
   await page.getByTitle('Start', { exact: true }).click()
   await expect(save).toBeDisabled()
+})
+
+test('an opening is taught, played from memory and kept for review', async ({ page }) => {
+  await page.goto('/#/openings')
+  await expect(page.getByText('0/8 learned')).toHaveCount(2)
+  await page.getByRole('link', { name: /Bird/ }).click()
+  const coach = page.getByTestId('line-coach')
+  const line = [
+    ['e4', 'e2', 'e4'], ['Nf3', 'g1', 'f3'], ['Bb5', 'f1', 'b5'], ['Nxd4', 'f3', 'd4'],
+    ['O-O', 'e1', 'g1'], ['d3', 'd2', 'd3'], ['Ba4', 'b5', 'a4'], ['f4', 'f2', 'f4'],
+  ]
+  // shown: each move is named, with what it is for
+  for (const [san, from, to] of line) {
+    await expect(coach.getByText(`Play ${san}`, { exact: true })).toBeVisible()
+    await page.waitForTimeout(250)
+    await move(page, from, to)
+  }
+  await page.getByRole('button', { name: 'Now from memory' }).click()
+  await expect(coach).toHaveAttribute('data-phase', 'recall')
+
+  const replies = [null, 'e5', 'Nc6', 'Nd4', 'exd4', 'Bc5', 'c6', 'Ne7']
+  for (const [i, [, from, to]] of line.entries()) {
+    if (replies[i]) await expect(coach.getByText(`Black plays ${replies[i]}`, { exact: true })).toBeVisible()
+    await expect(coach.getByText('What would you play here?')).toBeVisible()
+    await page.waitForTimeout(250)
+    if (i === 0) {
+      // another opening is not a mistake: it is named and the piece goes back
+      await move(page, 'd2', 'd4')
+      await expect(coach.getByText(/d4 is played too: Queen's Pawn/)).toBeVisible()
+    }
+    if (i === 2) {
+      await move(page, 'f3', 'g1')
+      await expect(coach.getByText('Ng1 is not the move here')).toBeVisible()
+      await page.getByRole('button', { name: 'Try again' }).click({ timeout: 20_000 })
+      await page.waitForTimeout(250)
+    }
+    await move(page, from, to)
+  }
+  await expect(coach).toHaveAttribute('data-phase', 'learned')
+  await expect(coach.getByText(/The move you missed is due again in ten minutes/)).toBeVisible()
+  await expect.poll(() => countRows(page, 'repertoire')).toBe(8)
+
+  await page.getByRole('button', { name: 'All openings' }).click()
+  await expect(page.getByText('1/8 learned')).toBeVisible()
+  // played a minute ago: nothing to review yet, the missed move included
+  await page.getByRole('radio', { name: 'Repertoire' }).click()
+  await expect(page.getByText('8 positions · 0 due')).toBeVisible()
 })
 
 test('mistakes: one record per puzzle, an honest end, a way on and a link to the move', async ({ page }) => {

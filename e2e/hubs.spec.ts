@@ -74,7 +74,7 @@ test('the opening explorer offers Retry when its stats cannot be loaded', async 
   await page.goto('/#/settings')
   await page.getByLabel('Lichess token (optional)').fill('e2e-token')
   await page.route(/explorer\.lichess\.ovh/, (route) => route.abort())
-  await page.goto('/#/openings')
+  await page.goto('/#/openings?tab=explorer')
   await page.getByRole('radio', { name: 'Masters' }).click()
   const alert = page.getByRole('alert').filter({ hasText: /Couldn't load Lichess stats/ })
   await expect(alert).toBeVisible()

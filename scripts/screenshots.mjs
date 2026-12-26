@@ -97,7 +97,7 @@ if (!gifOnly) {
   await page.waitForTimeout(2000)
   await shot('puzzle')
 
-  await page.goto(`${BASE}/openings`)
+  await page.goto(`${BASE}/openings?tab=explorer`)
   await page.waitForTimeout(800)
   for (const [a, b] of [['e2', 'e4'], ['c7', 'c5'], ['g1', 'f3']]) {
     await clickSquare(page, a)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Chess } from 'chess.js'
 import { ArrowsDownUp, Plus, MagnifyingGlass, ArrowCounterClockwise, Trash, Brain } from '@phosphor-icons/react'
 import { Board } from '../../board/Board'
 import { BoardLayout } from '../../board/BoardLayout'
@@ -9,24 +10,26 @@ import { useBoardKeys } from '../../board/useBoardKeys'
 import { MoveList } from '../../board/MoveList'
 import { PieceIcon } from '../../board/PieceIcon'
 import { useGame } from '../../chess/useGame'
-import { parseUci } from '../../chess/util'
+import { START_FEN, parseUci } from '../../chess/util'
 import { ErrorNotice, Panel, Segmented, Sheet, Skeleton, focusPageHeading, toast, useOnline } from '../../ui/kit'
 import { useUrlState } from '../../ui/useUrlState'
 import { latestOpening, namedContinuations, searchOpenings, type Opening } from '../../chess/openings'
 import { ExplorerError, cachedExplorer, fetchExplorer, type ExplorerDb, type ExplorerErrorKind, type ExplorerResult } from './explorerApi'
+import { CoursesPanel } from './CoursesPanel'
+import { COURSES, progressId, type Course, type CourseLine } from './courses'
 import { addLine, removeLine } from './repertoire'
 import { db, type RepertoireRow } from '../../db/db'
 import { stamp } from '../../db/stamp'
 import { fmtCompact } from '../../i18n/format'
 import { MoveNav } from '../analysis/MoveNav'
 
-type Tab = 'explorer' | 'repertoire'
-const TABS: readonly Tab[] = ['explorer', 'repertoire']
+type Tab = 'learn' | 'explorer' | 'repertoire'
+const TABS: readonly Tab[] = ['learn', 'explorer', 'repertoire']
 
 export default function Openings() {
   const { t } = useTranslation()
   // the tab lives in the URL, so a reload or coming back from the trainer opens the same one (as in Play and Import)
-  const [tab, setTab] = useUrlState<Tab>('tab', 'explorer', TABS)
+  const [tab, setTab] = useUrlState<Tab>('tab', 'learn', TABS)
   const game = useGame()
   const [orientation, setOrientation] = useState<'w' | 'b'>('w')
   const [source, setSource] = useState<ExplorerDb | 'local'>('local')
@@ -40,6 +43,16 @@ export default function Openings() {
   const [search, setSearch] = useState(false)
   const [saving, setSaving] = useState(false)
   const online = useOnline()
+  const learned = useLiveQuery(() => db.lessonProgress.filter((p) => !p.deleted && p.completed).toArray(), [])
+  const done = useMemo(() => new Set(learned?.map((p) => p.lessonId)), [learned])
+  /** the line pointed at in Learn; before that, the first one still to learn */
+  const [pointed, setPointed] = useState<{ course: Course; line: CourseLine } | null>(null)
+  const preview = useMemo(() => {
+    if (pointed) return previewOf(pointed.course, pointed.line)
+    if (!learned) return null
+    for (const course of COURSES) for (const line of course.lines) if (!done.has(progressId(course, line))) return previewOf(course, line)
+    return previewOf(COURSES[0], COURSES[0].lines[0])
+  }, [pointed, learned, done])
 
   useEffect(() => {
     // the latest named position up to the viewed ply; stale lookups are dropped
@@ -84,7 +97,7 @@ export default function Openings() {
   const retryable = online && (statsError === 'rate-limited' || statsError === 'other')
 
   const flip = () => setOrientation((o) => (o === 'w' ? 'b' : 'w'))
-  useBoardKeys({ ply: game.ply, total: game.sans.length, goto: game.goto, flip })
+  useBoardKeys({ ply: game.ply, total: game.sans.length, goto: game.goto, flip, enabled: tab !== 'learn' })
 
   const play = (uci: string) => {
     const { from, to, promotion } = parseUci(uci)
@@ -113,10 +126,10 @@ export default function Openings() {
         keepSide
         board={
           <Board
-            fen={game.fen}
-            orientation={orientation}
+            fen={tab === 'learn' ? (preview?.fen ?? START_FEN) : game.fen}
+            orientation={tab === 'learn' ? (preview?.side ?? 'w') : orientation}
             movable={tab === 'explorer' ? 'both' : 'none'}
-            lastMove={game.lastMove}
+            lastMove={tab === 'learn' ? preview?.lastMove : game.lastMove}
             onMove={(f, to, p) => game.move(f, to, p, true, true)}
           />
         }
@@ -128,12 +141,15 @@ export default function Openings() {
                 onChange={setTab}
                 label={t('openings.title')}
                 options={[
+                  { value: 'learn', label: t('openings.learn') },
                   { value: 'explorer', label: t('openings.explorer') },
                   { value: 'repertoire', label: t('openings.trainer') },
                 ]}
               />
             </div>
-            {tab === 'explorer' ? (
+            {tab === 'learn' ? (
+              <CoursesPanel done={done} onShow={(course, line) => setPointed({ course, line })} />
+            ) : tab === 'explorer' ? (
               <>
                 <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
                   <div className="min-w-0 flex-1">
@@ -229,7 +245,7 @@ export default function Openings() {
                 }}
               />
             )}
-            <MoveNav ply={game.ply} total={game.sans.length} goto={game.goto} />
+            {tab !== 'learn' && <MoveNav ply={game.ply} total={game.sans.length} goto={game.goto} />}
             {tab === 'explorer' && (
               <div className="grid grid-cols-[auto_1fr] gap-1.5 border-t border-line p-2.5">
                 <button className="btn btn-icon" onClick={() => game.reset()} aria-label={t('analysis.reset')} title={t('analysis.reset')}>
@@ -253,6 +269,17 @@ export default function Openings() {
       />
     </>
   )
+}
+
+/** The board of a line in the list: the position it starts from, from the learner's side. */
+function previewOf({ side }: Course, { moves, from }: CourseLine) {
+  const c = new Chess()
+  let lastMove: [string, string] | null = null
+  for (const { san } of moves.slice(0, from)) {
+    const m = c.move(san)
+    lastMove = [m.from, m.to]
+  }
+  return { fen: c.fen(), side, lastMove }
 }
 
 function StatsTable({ stats, onPlay }: { stats: ExplorerResult; onPlay: (uci: string) => void }) {

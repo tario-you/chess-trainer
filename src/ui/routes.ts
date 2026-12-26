@@ -22,6 +22,7 @@ const PuzzleRush = lazy(() => import('../features/puzzles/PuzzleRush'))
 const PuzzleMistakes = lazy(() => import('../features/puzzles/PuzzleMistakes'))
 const Openings = lazy(() => import('../features/openings/Openings'))
 const OpeningTrainer = lazy(() => import('../features/openings/OpeningTrainer'))
+const LinePlayer = lazy(() => import('../features/openings/LinePlayer'))
 const Lessons = lazy(() => import('../features/lessons/Lessons'))
 const LessonPlayer = lazy(() => import('../features/lessons/LessonPlayer'))
 const Analysis = lazy(() => import('../features/analysis/Analysis'))
@@ -34,6 +35,12 @@ const SettingsPage = lazy(() => import('../features/profile/SettingsPage'))
 function LessonRoute() {
   const { id } = useParams()
   return createElement(LessonPlayer, { key: id })
+}
+
+/** A fresh player per line of an opening, as with lessons. */
+function LineRoute() {
+  const { course, line } = useParams()
+  return createElement(LinePlayer, { key: `${course}/${line}` })
 }
 
 /** Where a route appears in the navigation: the desktop rail (top list or bottom list) and the mobile bar or its More menu. */
@@ -106,6 +113,7 @@ export const APP_ROUTES: AppRoute[] = [
   },
   { path: 'puzzles/mistakes', element: page(PuzzleMistakes), title: 'puzzles.mistakes', section: '/puzzles', skeleton: 'board' },
   { path: 'openings/trainer/:color', element: page(OpeningTrainer), title: 'openings.trainer', section: '/openings', skeleton: 'board' },
+  { path: 'openings/learn/:course/:line', element: page(LineRoute), title: 'nav.openings', titleFromHeading: true, section: '/openings', skeleton: 'board' },
   // the lesson's name is in lessonData, which stays in the lesson chunk: the shell reads it from the h1
   { path: 'lessons/:id', element: page(LessonRoute), title: 'nav.learn', titleFromHeading: true, section: '/lessons', skeleton: 'board' },
   { path: '*', element: page(NotFound), skeleton: 'hub' },

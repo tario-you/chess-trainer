@@ -193,3 +193,21 @@ export function nextInSession<T>(rest: T[], missed: T[], reasking: boolean): { q
   if (!reasking && missed.length) return { queue: missed, reasking: true }
   return null
 }
+
+/**
+ * A line just played from memory: its moves become cards, and that run counts as their review. A missed move
+ * (`missed` holds the positions' EPD) comes back in ten minutes, a card that was not due yet keeps its date.
+ */
+export async function reviewLine(sans: string[], color: 'w' | 'b', missed: ReadonlySet<string>): Promise<void> {
+  await db.transaction('rw', db.repertoire, async () => {
+    await addLine(sans, color)
+    const now = Date.now()
+    for (const key of lineMoves(sans.join(' '), color).keys()) {
+      const card = await db.repertoire.get(cardId(color, key))
+      if (!card || card.deleted) continue
+      const miss = missed.has(key)
+      // the clock says nothing here: the moves come one after the other
+      if (miss || card.due <= now) await grade(card, answerQuality(!miss, Infinity))
+    }
+  })
+}

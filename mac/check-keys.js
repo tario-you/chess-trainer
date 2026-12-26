@@ -658,12 +658,39 @@
       await send({ shot: 'practice-held' })
     })
     await check('Openings explorer', async () => {
-      await go('/openings')
+      await go('/openings?tab=explorer')
       await move('e2e4')
       await wait(200)
       await move('e7e5')
       await wait(200)
       await walk(2)
+    })
+    await check('Openings teacher', async () => {
+      await go('/openings/learn/caro-kann/advance-g4')
+      const line = ['c7c6', 'd7d5', 'c8f5', 'e7e6', 'f5g6', 'c6c5', 'b8c6']
+      const names = ['c6', 'd5', 'Bf5', 'e6', 'Bg6', 'c5', 'Nc6']
+      for (const [i, m] of line.entries()) {
+        await until('to be shown ' + names[i], () => text().includes(`Play ${names[i]}\n`) && arrows().length)
+        await wait(300)
+        if (i === 3) await send({ shot: 'opening-learn' })
+        await move(m)
+      }
+      await click('Now from memory')
+      const before = ['e4', 'd4', 'e5', 'Nc3', 'g4', 'Nge2', 'Be3']
+      for (const [i, m] of line.entries()) {
+        await until('to be asked ' + names[i], () => text().includes(`White plays ${before[i]}\n`) && /What would you play here/.test(text()))
+        if (arrows().length) throw new Error('the move to remember is on the board')
+        await wait(300)
+        if (i === 3) await walk(3)
+        await move(m)
+      }
+      await until('the line learned', () => /Line learned!/.test(text()))
+      await send({ shot: 'opening-learned' })
+      const cards = (await rows('repertoire')).filter((r) => r.color === 'b' && !r.deleted)
+      if (cards.length < 7) throw new Error(`${cards.length} cards of 7 kept for review`)
+      await go('/openings')
+      await until('the line ticked', () => /1\/8 learned/.test(text()))
+      await send({ shot: 'openings-list' })
     })
     await check('Opening card', async () => {
       const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'

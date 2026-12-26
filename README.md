@@ -1,6 +1,7 @@
 > **This is [Open Chess](https://github.com/jupiutrera/open-chess) (GPL-3.0, by jupiutrera and contributors) with a trainer on top.**
 >
 > - **Train** rates each tactic separately, picks the next puzzle from your weak ones at a difficulty you solve three times in four, brings missed puzzles back the same day and after 1, 7 and 30 days. It shows the skills each puzzle tested with your rating on them and what the puzzle did to it, and keeps one puzzle on the board until you ask for the next. Code: `src/features/train/`; how well it reads a player: `bun scripts/simulate-trainer.ts`.
+> - **Openings teacher.** Openings > Learn teaches the Ruy Lopez (White) and the Caro-Kann (Black), eight lines each: every move is shown with what it is for, then you play the line from memory, and its moves come back for review in your repertoire. Lines: `src/features/openings/courses.ts`; `bun scripts/check-courses.ts` asks Stockfish about each move.
 > - **Every wrong move is answered.** Stockfish plays the opponent's best reply on the board and says what it does. Every right move says what it is for: the pin, the fork, the mate net, the piece it saves, the plan behind it. Code: `src/features/puzzles/why.ts`.
 > - **"Did your mouse slip?"** is asked when the right piece lands one square from where it had to go. Yes takes the move back and nothing is counted; No makes it a wrong move like any other. Code: `src/features/puzzles/slip.ts`.
 > - **Explain** asks the Claude Code you are signed in to on your Mac (nothing to set up, no key) what happened, in plain words. It is given Stockfish's lines, so it explains them rather than guessing. Only the chess position, the moves and your puzzle rating are sent. Code: `src/features/puzzles/explain.ts`, `mac/explain.swift`.
@@ -267,7 +268,7 @@ src/
     play/      bots, portraits, chat, helps, games
     review/    analysis, classification, accuracy, review UI
     puzzles/   data, Glicko-2, puzzles, Rush
-    openings/  book, explorer, repertoire (SM-2)
+    openings/  courses, book, explorer, repertoire (SM-2)
     lessons/   lessons and player
     analysis/  analysis board and editor
     import/    chess.com, Lichess, PGN

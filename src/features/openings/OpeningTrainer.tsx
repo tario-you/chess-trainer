@@ -143,7 +143,7 @@ function Trainer({ side }: { side: 'w' | 'b' }) {
           </div>
           {queue && !card && total === 0 && (
             <EmptyState icon={<Brain size={28} weight="bold" />} text={t('openings.trainerEmpty')}>
-              <Link to="/openings" className="btn btn-primary">
+              <Link to="/openings?tab=explorer" className="btn btn-primary">
                 {t('openings.openExplorer')}
               </Link>
             </EmptyState>
