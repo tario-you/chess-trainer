@@ -411,6 +411,61 @@
       await press('Show panel', '+panel')
       await press('Show menu', 'menu+panel', 'side-both')
     })
+    await check('Both sidebars hidden', async () => {
+      await go('/train')
+      await wait(700)
+      if (button('Next puzzle')) await click('Next puzzle')
+      const nav = () => document.querySelector('nav')?.getBoundingClientRect().width || 0, panel = () => document.querySelector('.bl-side').getBoundingClientRect().width
+      const wide = () => board().getBoundingClientRect().width
+      let p = await choice()
+      const was = wide()
+      await strike('Z')
+      await until('both gone', () => !nav() && !panel(), 1500)
+      if (wide() <= was) throw new Error(`the board is ${wide()} wide, it was ${was}`)
+      await wait(1200)
+      await send({ shot: 'focus-asked' })
+      const bar = (t) => [...turnBar().querySelectorAll('button')].find((b) => (b.innerText + (b.getAttribute('aria-label') ?? '')).includes(t))
+      // a wrong move: answered on the bar, and taken back there
+      const here = placed()
+      await miss(p[2].split(' ')[1])
+      if (await answered(null)) {
+        if (!/ is wrong[\s\S]*−\d+\s+([^\n]+\. )?(White|Black) answers \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
+        if (!/ is wrong(.+ \d{3,4}−\d+)+.*(White|Black) answers/.test(turnBar().textContent)) throw new Error('the bar does not name the skills: ' + turnBar().textContent)
+        await send({ shot: 'focus-wrong' })
+        bar('Try again').click()
+        await back(here, 'Try again on the bar')
+        bar('Show solution').click()
+      }
+      await until('the verdict on the bar', () => ['right', 'shown'].includes(turnBar().dataset.turn) && !/Checking/.test(turnBar().innerText), 12000)
+      await wait(700)
+      if (!/\S+: .+\./.test(turnBar().innerText)) throw new Error('the bar gives no reason: ' + turnBar().innerText)
+      await strike('Down')
+      await send({ shot: 'focus-done' })
+      bar('Explain').click()
+      const card = await until('the explanation beside the board', () => document.querySelector('.explain-card [data-testid=explanation]:not([data-busy])') && document.querySelector('.explain-card'), 9000)
+      const c = card.getBoundingClientRect(), b = board().getBoundingClientRect()
+      if (c.left < b.right || c.right > innerWidth || c.bottom > innerHeight) throw new Error(`the explanation is at ${Math.round(c.left)} to ${Math.round(c.right)}, the board ends at ${Math.round(b.right)} of ${innerWidth}`)
+      await send({ shot: 'focus-explained' })
+      bar('Explain').click()
+      await wait(200)
+      // the arrow keys work here too, the bar telling each move
+      await walk(1)
+      if (offPage()) throw new Error(offPage())
+      bar('Next puzzle').click()
+      await until('the next one', () => ['w', 'b'].includes(turnBar()?.dataset.turn) && board() && find(), 8000)
+      // Z brings them back, and hides them again; the choice outlives the page
+      await strike('Z')
+      await until('both back', () => nav() && panel(), 1500)
+      await strike('Z')
+      await until('both gone again', () => !nav() && !panel(), 1500)
+      if (!JSON.parse(localStorage['oc-settings']).state.noPanel) throw new Error('the choice is not kept')
+      // where the panel is the screen, it stays
+      await go('/lessons/forks')
+      await until('the lesson and its text', () => /knight/i.test(text()) && !nav() && panel())
+      await strike('Z')
+      await until('both back', () => nav() && panel(), 1500)
+    })
+    // after the screens that count on which puzzle Train gives next: it plays one more
     await check('A slip of the mouse', async () => {
       // Qf1+ mates in two more; e1 and g1 touch f1, d2 does not
       const puzzle = { id: '0C5wP', fen: 'r4r1k/1pp1n1p1/p2p1q1p/3QpN2/1P2P3/P1P3R1/5PPP/R5K1 w - - 5 22', moves: 'f5e7 f6f2 g1h1 f2f1 a1f1 f8f1'.split(' '), rating: 1014, themes: ['backRankMate', 'mateIn3', 'sacrifice'] }
@@ -466,60 +521,6 @@
       await click('Show solution')
       await until('the end', () => status() === 'failed', 4000)
       await click('Next puzzle')
-    })
-    await check('Both sidebars hidden', async () => {
-      await go('/train')
-      await wait(700)
-      if (button('Next puzzle')) await click('Next puzzle')
-      const nav = () => document.querySelector('nav')?.getBoundingClientRect().width || 0, panel = () => document.querySelector('.bl-side').getBoundingClientRect().width
-      const wide = () => board().getBoundingClientRect().width
-      let p = await choice()
-      const was = wide()
-      await strike('Z')
-      await until('both gone', () => !nav() && !panel(), 1500)
-      if (wide() <= was) throw new Error(`the board is ${wide()} wide, it was ${was}`)
-      await wait(1200)
-      await send({ shot: 'focus-asked' })
-      const bar = (t) => [...turnBar().querySelectorAll('button')].find((b) => (b.innerText + (b.getAttribute('aria-label') ?? '')).includes(t))
-      // a wrong move: answered on the bar, and taken back there
-      const here = placed()
-      await miss(p[2].split(' ')[1])
-      if (await answered(null)) {
-        if (!/ is wrong[\s\S]*−\d+\s+([^\n]+\. )?(White|Black) answers \S+/.test(turnBar().innerText)) throw new Error('the bar does not answer: ' + turnBar().innerText)
-        if (!/ is wrong(.+ \d{3,4}−\d+)+.*(White|Black) answers/.test(turnBar().textContent)) throw new Error('the bar does not name the skills: ' + turnBar().textContent)
-        await send({ shot: 'focus-wrong' })
-        bar('Try again').click()
-        await back(here, 'Try again on the bar')
-        bar('Show solution').click()
-      }
-      await until('the verdict on the bar', () => ['right', 'shown'].includes(turnBar().dataset.turn) && !/Checking/.test(turnBar().innerText), 12000)
-      await wait(700)
-      if (!/\S+: .+\./.test(turnBar().innerText)) throw new Error('the bar gives no reason: ' + turnBar().innerText)
-      await strike('Down')
-      await send({ shot: 'focus-done' })
-      bar('Explain').click()
-      const card = await until('the explanation beside the board', () => document.querySelector('.explain-card [data-testid=explanation]:not([data-busy])') && document.querySelector('.explain-card'), 9000)
-      const c = card.getBoundingClientRect(), b = board().getBoundingClientRect()
-      if (c.left < b.right || c.right > innerWidth || c.bottom > innerHeight) throw new Error(`the explanation is at ${Math.round(c.left)} to ${Math.round(c.right)}, the board ends at ${Math.round(b.right)} of ${innerWidth}`)
-      await send({ shot: 'focus-explained' })
-      bar('Explain').click()
-      await wait(200)
-      // the arrow keys work here too, the bar telling each move
-      await walk(1)
-      if (offPage()) throw new Error(offPage())
-      bar('Next puzzle').click()
-      await until('the next one', () => ['w', 'b'].includes(turnBar()?.dataset.turn) && board() && find(), 8000)
-      // Z brings them back, and hides them again; the choice outlives the page
-      await strike('Z')
-      await until('both back', () => nav() && panel(), 1500)
-      await strike('Z')
-      await until('both gone again', () => !nav() && !panel(), 1500)
-      if (!JSON.parse(localStorage['oc-settings']).state.noPanel) throw new Error('the choice is not kept')
-      // where the panel is the screen, it stays
-      await go('/lessons/forks')
-      await until('the lesson and its text', () => /knight/i.test(text()) && !nav() && panel())
-      await strike('Z')
-      await until('both back', () => nav() && panel(), 1500)
     })
     for (const path of ['/puzzles/rated', '/puzzles/daily', '/puzzles/rated?theme=fork'])
       await check(path, async () => {
